@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Russian with Amina</title>
+  <meta name="description" content="Russian practice for learners, levels A1–C2.">
+  <link rel="icon" href="img/avatar.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+    <a class="brand" href="#/">
+      <span class="brand-av av-slot"></span>
+      <span class="brand-text">
+        <span class="brand-name">Russian with Amina</span>
+      </span>
+    </a>
+    <div class="search top-search"><input type="search" class="site-search" id="searchTop" autocomplete="off" spellcheck="false" data-ph="searchPh" placeholder="Search topics…"><div class="search-res"></div></div>
+    <div class="top-actions">
+      <a class="stats-chip" id="statsChip" href="#/me"></a>
+      <button class="hello" id="helloBtn" type="button"></button>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="ru">RU</button>
+      </div>
+    </div>
+  </header>
+  <nav class="mainnav" id="mainnav">
+    <div class="nav-head"><span data-t="menu">Menu</span><button type="button" class="nav-close" id="navClose" aria-label="Close">×</button></div>
+    <div class="search nav-search"><input type="search" class="site-search" id="searchNav" autocomplete="off" spellcheck="false" data-ph="searchPh" placeholder="Search topics…"><div class="search-res"></div></div>
+    <a href="#/" data-nav="practice">✏️ <span data-t="navPractice">Practice</span></a>
+    <a href="#/theory" data-nav="theory">📖 <span data-t="navTheory">Theory</span></a>
+    <a href="#/cases" data-nav="cases">🎨 <span data-t="navCases">Cases</span></a>
+    <a href="#/cards" data-nav="cards">🃏 <span data-t="navCards">Flashcards</span></a>
+    <a href="#/reading" data-nav="reading">📚 <span data-t="navReading">Reading</span></a>
+    <a href="#/listening" data-nav="listening">🎧 <span data-t="navListen">Listening</span></a>
+    <a href="#/trainers" data-nav="trainers">🎯 <span data-t="navTrainers">Trainers</span></a>
+    <a href="#/tests" data-nav="tests">🏆 <span data-t="navTests">Tests</span></a>
+  </nav>
+
+  <div class="nav-dim" id="navDim"></div>
+  <main id="app"></main>
+
+  <footer class="footer">
+    <span class="foot-av av-slot"></span>
+    <span>Russian with Amina · © 2026</span>
+  </footer>
+
+  <div id="buddy" class="buddy"></div>
+
+  <script src="js/config.js"></script>
+  <script>
+    /* load the accounts library only when accounts are switched on in js/config.js */
+    if (window.RWA_CONFIG && RWA_CONFIG.supabaseUrl) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+  </script>
+  <script src="js/avatar.js"></script>
+  <script src="js/core.js"></script>
+  <script src="data/a1.js"></script>
+  <script src="data/a2.js"></script>
+  <script src="data/b1.js"></script>
+  <script src="data/b2.js"></script>
+  <script src="data/c1.js"></script>
+  <script src="data/c2.js"></script>
+  <script src="data/theory-a1.js"></script>
+  <script src="data/theory-a2.js"></script>
+  <script src="data/theory-b.js"></script>
+  <script src="data/theory-c.js"></script>
+  <script src="data/cases.js"></script>
+  <script src="data/extra.js"></script>
+  <script src="data/explain.js"></script>
+  <script src="data/words-examples.js"></script>
+  <script src="data/words-a.js"></script>
+  <script src="data/words-b.js"></script>
+  <script src="data/words-c.js"></script>
+  <script src="data/reading-a.js"></script>
+  <script src="data/reading-b.js"></script>
+  <script src="data/reading-c.js"></script>
+  <script src="data/reading-a-more.js"></script>
+  <script src="data/reading-b-more.js"></script>
+  <script src="data/reading-c-more.js"></script>
+  <script src="data/listening-a.js"></script>
+  <script src="data/listening-b.js"></script>
+  <script src="data/listening-c.js"></script>
+  <script src="data/more-b.js"></script>
+  <script src="data/more-c.js"></script>
+  <script src="data/tests.js"></script>
+  <script src="data/trainers.js"></script>
+  <script src="js/generator.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
