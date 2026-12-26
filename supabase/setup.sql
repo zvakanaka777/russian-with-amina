@@ -214,3 +214,10 @@ create policy "sub: teacher deletes" on public.submissions for delete to authent
 grant select, insert, delete on public.submissions to authenticated;
 -- functions teacher_reply_submission(p_id, p_reply) and mark_submissions_seen() are security definer (teacher check inside)
 -- storage bucket "voice" (private, 5 MB, audio types); each student writes only to the folder named by their user id; teacher reads all
+
+-- ===== Dec 2026: open sign-up with a 7-day trial (applied as migration open_signup_with_trial) =====
+-- profiles: access ('trial'|'full'), trial_ends, signup_info (goal/source/minutes/level), news_ok
+-- handle_new_user(): no code → trial 7 days; valid invite code → full access
+-- teacher_students() also returns access, trial_ends, signup_info, news_ok
+-- teacher_set_access(p_id, p_access, p_days): teacher only
+-- access_requests(student_id pk, created_at): a student whose trial ended asks to continue; teacher sees and deletes; teacher_set_access() clears it

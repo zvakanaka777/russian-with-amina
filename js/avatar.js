@@ -1,4 +1,4 @@
-/* Russian with Amina — cartoon figure of Amina (2D cartoon style, drawn in SVG).
+/* Learn with Amina — cartoon figure of Amina (2D cartoon style, drawn in SVG).
    RWA_AVATAR() returns the SVG as a string (transparent background, viewBox 200 × 290). */
 window.RWA_AVATAR = function (opt) {
   opt = opt || {};

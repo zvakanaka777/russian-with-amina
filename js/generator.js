@@ -1,4 +1,4 @@
-/* Russian with Amina — exercise generator.
+/* Learn with Amina — exercise generator.
    Day 1 of every topic = the hand-made 20 exercises.
    From day 2 on, topics listed in RWA.GEN get 20 NEW exercises per day, built from the word bank below
    (every form is written out in full, so the generator never guesses). Each exercise gets an automatic explanation.

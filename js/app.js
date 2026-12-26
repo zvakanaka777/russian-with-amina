@@ -1,4 +1,4 @@
-/* Russian with Amina — app logic (no frameworks, works by just opening index.html) */
+/* Learn with Amina — app logic (no frameworks, works by just opening index.html) */
 (function () {
   "use strict";
 
@@ -70,7 +70,7 @@
       meTitle: "My progress", last30: "Last 30 days", byLevel: "By level", wotd: "Word of the day",
       aLogin: "Log in", aSignup: "Create an account", aForgot: "Forgot your password?", aEmail: "Email", aPassword: "Password", aName: "Your name",
       aCode: "Invite code from your teacher", aCodeHint: "Ask your teacher for a code — it looks like RWA-XXXX-XXXX-XXXX.", aPassHint: "At least 8 characters.",
-      aHaveAcc: "Already have an account?", aNoAcc: "New student?", aWelcomeTitle: "Welcome to Russian with Amina", aWelcomeSub: "Log in to continue learning — your progress is saved to your account on every device.",
+      aHaveAcc: "Already have an account?", aNoAcc: "New student?", aWelcomeTitle: "Welcome to Learn with Amina", aWelcomeSub: "Log in to continue learning — your progress is saved to your account on every device.",
       aCheckEmail: "Almost done! We've sent you an email — open the link in it to confirm your account, then log in here.",
       aResetSent: "If an account with this email exists, we've sent a link to reset the password.", aSendLink: "Send the link", aBackLogin: "Back to log in",
       aNewPass: "Choose a new password", aSavePass: "Save the password", aPassSaved: "Your new password is saved!",
@@ -170,7 +170,7 @@
       meTitle: "Мой прогресс", last30: "Последние 30 дней", byLevel: "По уровням", wotd: "Слово дня",
       aLogin: "Войти", aSignup: "Создать аккаунт", aForgot: "Забыли пароль?", aEmail: "Электронная почта", aPassword: "Пароль", aName: "Ваше имя",
       aCode: "Код-приглашение от преподавателя", aCodeHint: "Попросите код у преподавателя — он выглядит так: RWA-XXXX-XXXX-XXXX.", aPassHint: "Не меньше 8 символов.",
-      aHaveAcc: "Уже есть аккаунт?", aNoAcc: "Новый студент?", aWelcomeTitle: "Добро пожаловать в Russian with Amina", aWelcomeSub: "Войдите, чтобы продолжить учиться — прогресс сохраняется в аккаунте на любом устройстве.",
+      aHaveAcc: "Уже есть аккаунт?", aNoAcc: "Новый студент?", aWelcomeTitle: "Добро пожаловать в Learn with Amina", aWelcomeSub: "Войдите, чтобы продолжить учиться — прогресс сохраняется в аккаунте на любом устройстве.",
       aCheckEmail: "Почти готово! Мы отправили вам письмо — откройте ссылку в нём, чтобы подтвердить аккаунт, а потом войдите здесь.",
       aResetSent: "Если аккаунт с этой почтой существует, мы отправили ссылку для смены пароля.", aSendLink: "Отправить ссылку", aBackLogin: "Назад ко входу",
       aNewPass: "Придумайте новый пароль", aSavePass: "Сохранить пароль", aPassSaved: "Новый пароль сохранён!",
@@ -277,7 +277,7 @@
     var ts = levelTopics(lv); if (!ts.length) return 0;
     return Math.round(ts.reduce(function (s, t) { return s + best(t.id); }, 0) / ts.length);
   }
-  function h(html) { app.innerHTML = html; window.scrollTo(0, 0); }
+  function h(html) { app.innerHTML = html; window.scrollTo(0, 0); if (typeof markLocks === "function") markLocks(app); }
   /* Amina's avatar with a mood for result, empty and waiting screens */
   function avState(mood, cls) { return window.RWA_AVATAR ? '<div class="av-state ' + (cls || "") + '">' + RWA_AVATAR({ crop: "bust", mood: mood }) + '</div>' : ""; }
   function moodFor(pct) { return pct >= 90 ? "cheer" : pct >= 60 ? "happy" : "think"; }
@@ -342,7 +342,8 @@
     else if (pp[0] === "trainers") sec = "trainers";
     else if (pp[0] === "send") sec = "send";
     else if (pp[0] === "culture") sec = "culture";
-    document.querySelectorAll(".mainnav a").forEach(function (a) { a.classList.toggle("on", a.dataset.nav === sec); });
+    document.querySelectorAll(".mainnav a").forEach(function (a) { a.classList.toggle("on", a.dataset.nav === sec); a.classList.remove("paid"); });
+    if (typeof markLocks === "function" && (!ACC.on || ACC.ready)) markLocks(document.getElementById("mainnav"));
   }
   document.querySelectorAll(".lang button").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -416,7 +417,7 @@
   function afterLogin(user) {
     ACC.user = user;
     return Promise.all([
-      ACC.sb.from("profiles").select("display_name, role").eq("id", user.id).maybeSingle(),
+      ACC.sb.from("profiles").select("display_name, role, access, trial_ends").eq("id", user.id).maybeSingle(),
       ACC.sb.from("progress").select("data").eq("user_id", user.id).maybeSingle()
     ]).then(function (r) {
       ACC.profile = (r[0] && r[0].data) || { display_name: "", role: "student" };
@@ -424,7 +425,7 @@
       if (d && Object.keys(d).length) applySnapshot(d); else pushNow();   /* first login: keep what was done on this device */
       state.name = ACC.profile.display_name || ""; Store.set("name", state.name);
       ACC.ready = true;
-      loadSchool(true).then(function () { if (/^#\/(login|signup|forgot)/.test(location.hash)) location.hash = "#/"; else route(); });
+      loadSchool(true).then(function () { if (/^#\/(login|signup|forgot|join)/.test(location.hash)) location.hash = "#/"; else route(); });
       setTimeout(function () { Buddy.say(state.name ? L().buddyHiName.replace("{n}", state.name) : L().buddyHi, true, 6000); }, 800);
     }).catch(function (e) { ACC.ready = true; ACC.msg = authError(e); route(); });
   }
@@ -443,12 +444,13 @@
       '<button class="btn" id="aGo">' + esc(s.aLogin) + '</button><p class="auth-links"><a href="#/forgot">' + esc(s.aForgot) + '</a> · ' + esc(s.aNoAcc) + ' <a href="#/signup">' + esc(s.aSignup) + '</a></p>';
     else if (mode === "signup") f = '<label>' + esc(s.aName) + '<input id="aName" maxlength="60" autocomplete="name"></label><label>' + esc(s.aEmail) + '<input id="aEmail" type="email" autocomplete="email"></label>' +
       '<label>' + esc(s.aPassword) + ' <small>' + esc(s.aPassHint) + '</small><input id="aPass" type="password" autocomplete="new-password" minlength="8"></label>' +
-      '<label>' + esc(s.aCode) + '<input id="aCode" class="code-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RWA-XXXX-XXXX-XXXX"></label><p class="muted small">' + esc(s.aCodeHint) + '</p>' +
-      '<button class="btn" id="aGo">' + esc(s.aSignup) + '</button><p class="auth-links">' + esc(s.aHaveAcc) + ' <a href="#/login">' + esc(s.aLogin) + '</a></p>';
+      '<details class="code-box"' + (/^#\/signup/.test(location.hash) ? " open" : "") + '><summary>' + esc(s.suCode) + '</summary><input id="aCode" class="code-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RWA-XXXX-XXXX-XXXX"><p class="muted small">' + esc(s.aCodeHint) + '</p></details>' +
+      '<label class="chk"><input type="checkbox" id="aNews"> <span>' + esc(s.suNews) + '</span></label>' +
+      '<button class="btn coral" id="aGo">' + esc(s.aSignup) + '</button><p class="muted small su-agree">' + esc(s.suAgree) + ' <a href="#/privacy" target="_blank">' + esc(s.suPrivacy) + '</a>.</p><p class="auth-links">' + esc(s.aHaveAcc) + ' <a href="#/login">' + esc(s.aLogin) + '</a></p>';
     else if (mode === "forgot") f = '<label>' + esc(s.aEmail) + '<input id="aEmail" type="email" autocomplete="email"></label><button class="btn" id="aGo">' + esc(s.aSendLink) + '</button><p class="auth-links"><a href="#/login">' + esc(s.aBackLogin) + '</a></p>';
     else f = '<label>' + esc(s.aNewPass) + ' <small>' + esc(s.aPassHint) + '</small><input id="aPass" type="password" autocomplete="new-password" minlength="8"></label><button class="btn" id="aGo">' + esc(s.aSavePass) + '</button>';
-    h('<div class="auth-wrap"><div class="panel auth-card"><div class="modal-av">' + RWA_AVATAR({ crop: "bust" }) + '</div><h1>' + esc(mode === "newpass" ? s.aNewPass : s.aWelcomeTitle) + '</h1>' +
-      (mode === "newpass" ? "" : '<p class="muted">' + esc(s.aWelcomeSub) + '</p>' + (mode !== "forgot" ? tabs : "")) +
+    h('<div class="auth-wrap"><div class="panel auth-card"><div class="modal-av">' + RWA_AVATAR({ crop: "bust" }) + '</div><h1>' + esc(mode === "newpass" ? s.aNewPass : mode === "signup" ? s.suT : s.aWelcomeTitle) + '</h1>' +
+      (mode === "newpass" ? "" : '<p class="muted">' + esc(mode === "signup" ? s.suS : s.aWelcomeSub) + '</p>' + (mode !== "forgot" ? tabs : "")) +
       '<div class="auth-msg" id="aMsg">' + (ACC.msg ? esc(ACC.msg) : "") + '</div><form class="auth-form" id="aForm" onsubmit="return false">' + f + '</form></div></div>');
     ACC.msg = "";
     var msg = document.getElementById("aMsg"), go = document.getElementById("aGo");
@@ -464,11 +466,14 @@
         }, function (e) { show(authError(e)); });
       } else if (mode === "signup") {
         var pw = document.getElementById("aPass").value;
-        if (!val("aName") || !val("aEmail") || !pw || !val("aCode")) return show(s.eFill);
+        if (!val("aName") || !val("aEmail") || !pw) return show(s.eFill);
         if (pw.length < 8) return show(s.eWeak);
-        ACC.sb.auth.signUp({ email: val("aEmail"), password: pw, options: { emailRedirectTo: base, data: { name: val("aName"), invite_code: val("aCode").toUpperCase() } } }).then(function (r) {
+        var onb = Store.get("onb", {}), info = {};
+        ["goal", "source", "minutes", "level"].forEach(function (k) { if (onb[k]) info[k] = String(onb[k]).slice(0, 40); });
+        ACC.sb.auth.signUp({ email: val("aEmail"), password: pw, options: { emailRedirectTo: base, data: { name: val("aName"), invite_code: val("aCode").toUpperCase(), news: !!(document.getElementById("aNews") || {}).checked, info: info } } }).then(function (r) {
           if (r.error) return show(authError(r.error));
-          if (r.data.session) return afterLogin(r.data.user);
+          Store.set("started", true);
+          if (r.data.session) { if (onb.level === "test") location.hash = "#/placement"; return afterLogin(r.data.user); }
           document.getElementById("aForm").innerHTML = ""; show(s.aCheckEmail, true);
         }, function (e) { show(authError(e)); });
       } else if (mode === "forgot") {
@@ -663,6 +668,7 @@
     var list = T.students.filter(function (st) { return !filter || (filter === "none" ? !st.group_id : st.group_id === filter); });
     var html = '<div class="tp-head"><h2>🎓 ' + esc(s.tpStudents) + ' <span class="muted">(' + list.length + ')</span></h2><label class="tp-filter">' + esc(s.tpGroup) + ': <select id="tpFilter"><option value="">' + esc(s.tpAllGroups) + '</option>' +
       groupOptions(filter, false) + '<option value="none"' + (filter === "none" ? " selected" : "") + '>' + esc(s.tpNoGroup) + '</option></select></label></div>';
+    html += tpSourceStats(T.students);
     if (!list.length) html += '<div class="empty">' + avState("think", "empty-av") + '<p class="muted">' + esc(s.tpNoStudents) + '</p></div>';
     html += '<div class="tp-students">' + list.map(function (st) {
       var d = studentData(st), pr = d.progress, kn = d.known, ts = d.tests;
@@ -678,13 +684,14 @@
           fbs.map(function (f) { return '<div class="fb-item mine"><p class="fb-body">' + esc(f.body) + '</p><div class="muted small">' + esc(fmtDate(f.created_at)) + ' · <button class="linkbtn" data-delfb="' + f.id + '">' + esc(s.tpDelete) + '</button></div></div>'; }).join("") +
           '<textarea class="fb-in" data-fbfor="' + st.id + '" data-lv="' + lv + '" placeholder="' + esc(s.fbPlaceholder) + '"></textarea><button class="btn small" data-sendfb="' + st.id + '" data-lv="' + lv + '">' + esc(s.fbSend) + '</button></details>';
       }).join("");
-      return '<div class="tp-student' + (st.banned ? " banned" : "") + '"><div class="tp-s-head"><b>' + esc(st.display_name || "—") + (st.banned ? ' <span class="tag late">⛔ ' + esc(s.tpBlocked) + '</span>' : "") + '</b><span class="muted">' + esc(st.email) + '</span></div>' +
+      return '<div class="tp-student' + (st.banned ? " banned" : "") + '" data-sid="' + st.id + '"><div class="tp-s-head"><b>' + esc(st.display_name || "—") + ' ' + tpAccessTag(st) + (st.banned ? ' <span class="tag late">⛔ ' + esc(s.tpBlocked) + '</span>' : "") + '</b><span class="muted">' + esc(st.email) + '</span></div>' +
         '<label class="small">' + esc(s.tpGroup) + ': <select data-setgroup="' + st.id + '"><option value="">' + esc(s.tpNoGroup) + '</option>' + groupOptions(st.group_id, false) + '</select></label>' +
         '<div class="muted small">' + esc(s.tpJoined) + ": " + esc(fmtDate(st.joined)) + " · " + esc(s.tpLast) + ": " + esc(fmtDate(st.updated_at || st.last_sign_in)) + (streak ? " · 🔥 " + streak : "") + (st.data && st.data.xp ? " · ⭐ " + st.data.xp : "") + '</div>' +
         '<div class="tp-stats"><span><b>' + Object.keys(pr).length + '</b> ' + esc(s.tpTopics) + (avg ? " (" + avg + "%)" : "") + '</span><span><b>' + Object.keys(d.reading).length + '</b> ' + esc(s.tpTexts) + '</span>' +
         '<span><b>' + Object.keys(d.listening).length + '</b> ' + esc(s.tpListens) + '</span><span><b>' + words + '</b> ' + esc(s.tpWords) + '</span></div>' +
         '<div class="small">🏆 ' + esc(s.tpTestsDone) + ': ' + tests + '</div>' + (writings ? '<div class="tp-writings">' + writings + '</div>' : "") +
-        '<div class="tp-actions"><button class="btn small light" data-block="' + st.id + '" data-on="' + (st.banned ? 0 : 1) + '">' + esc(st.banned ? s.tpUnblock : s.tpBlock) + '</button>' +
+        '<div class="tp-actions">' + (st.access !== "full" ? '<button class="btn small" data-acc="' + st.id + '" data-a="full">' + esc(s.tpGiveFull) + '</button><button class="btn small light" data-acc="' + st.id + '" data-a="trial">' + esc(s.tpGiveTrial) + '</button>' : "") +
+        '<button class="btn small light" data-block="' + st.id + '" data-on="' + (st.banned ? 0 : 1) + '">' + esc(st.banned ? s.tpUnblock : s.tpBlock) + '</button>' +
         '<button class="btn small ghost danger" data-delst="' + st.id + '" data-name="' + esc(st.display_name || st.email) + '">🗑 ' + esc(s.tpDeleteSt) + '</button></div></div>';
     }).join("") + '</div>';
     body.innerHTML = html;
@@ -698,6 +705,18 @@
         b.disabled = true;
         ACC.sb.from("feedback").insert({ student_id: b.dataset.sendfb, ref: "test:" + b.dataset.lv, body: v.slice(0, 3000) }).then(function (r) { if (r.error) { b.disabled = false; return alert(authError(r.error)); } redo(); });
       };
+    });
+    ACC.sb.from("access_requests").select("student_id").then(function (r) {
+      var rq = (r && r.data) || []; if (!rq.length) return;
+      rq.forEach(function (q) {
+        var card = body.querySelector('[data-sid="' + q.student_id + '"]'); if (!card) return;
+        card.classList.add("asks"); var b = card.querySelector(".tp-s-head b"); if (b) b.insertAdjacentHTML("beforeend", ' <span class="tag req">' + esc(s.tpReq) + '</span>');
+        card.parentNode.insertBefore(card, card.parentNode.firstChild);
+      });
+      var head = body.querySelector(".tp-head"); if (head) head.insertAdjacentHTML("afterend", '<div class="tp-reqs">' + esc(s.tpReqN.replace("{n}", rq.length)) + '</div>');
+    });
+    body.querySelectorAll("[data-acc]").forEach(function (b) {
+      b.onclick = function () { b.disabled = true; ACC.sb.rpc("teacher_set_access", { p_id: b.dataset.acc, p_access: b.dataset.a, p_days: 7 }).then(function (r) { if (r.error) alert(authError(r.error)); redo(); }); };
     });
     body.querySelectorAll("[data-delfb]").forEach(function (b) { b.onclick = function () { ACC.sb.from("feedback").delete().eq("id", b.dataset.delfb).then(redo); }; });
     body.querySelectorAll("[data-block]").forEach(function (b) {
@@ -833,7 +852,7 @@
       '<p class="muted small" style="margin-top:14px">' + esc(s.tpBackupNote) + '</p>';
     document.getElementById("bkGo").onclick = function () {
       var d = new Date(), stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      download("russian-with-amina-backup-" + stamp + ".json", { exported_at: d.toISOString(), students: T.students, groups: T.groups, invites: T.invites, homework: T.hw, announcements: T.ann, comments: T.fb });
+      download("learn-with-amina-backup-" + stamp + ".json", { exported_at: d.toISOString(), students: T.students, groups: T.groups, invites: T.invites, homework: T.hw, announcements: T.ann, comments: T.fb });
     };
   }
 
@@ -1664,7 +1683,7 @@
   function sendGuest() {
     var s = L();
     return '<div class="send-guest">' + avState("happy", "sg-av") + '<div class="sg-t"><h3>' + esc(s.sgTitle) + '</h3><p>' + esc(s.sgText) + '</p>' +
-      (ACC.on ? '<div class="btn-row"><a class="btn" href="#/login">' + esc(s.aLogin) + '</a><a class="btn light" href="#/signup">' + esc(s.sgSignup) + '</a></div>' : "") + '</div></div>';
+      (ACC.on ? '<div class="btn-row"><a class="btn coral" href="#/join">' + esc(s.pwTry) + '</a><a class="btn light" href="#/login">' + esc(s.aLogin) + '</a><a class="btn ghost" href="#/signup">' + esc(s.sgSignup) + '</a></div>' : "") + '</div></div>';
   }
   function renderSendHome() {
     var s = L(), lv = state.level, ws = (RWA.WS || {})[lv] || [];
@@ -1966,7 +1985,7 @@
     var opt = function (k, label) { return '<label class="bk-opt"><input type="checkbox" data-bo="' + k + '"' + (o[k] ? " checked" : "") + '> ' + esc(label) + '</label>'; };
     var html = '<div class="no-print"><a class="back" href="' + (lv === "CASES" ? "#/cases" : "#/theory/level/" + lv) + '">← ' + esc(s.navTheory) + '</a><div class="panel print-bar"><div><b>📥 ' + esc(s.lvlBookTitle) + " · " + esc(title) + '</b><div class="bk-opts">' +
       opt("theory", s.navTheory) + opt("ex", s.printSheet) + opt("key", s.printKey) + (decks.length ? opt("words", s.bookWords) : "") + '</div><small class="muted">' + esc(s.printHint) + '</small></div><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>';
-    html += '<article class="book"><section class="bk-cover"><div class="bk-brand">Russian with Amina</div><h1>' + esc(title) + '</h1><p>' + esc(s.bookCover) + '</p>' +
+    html += '<article class="book"><section class="bk-cover"><div class="bk-brand">Learn with Amina · Russian</div><h1>' + esc(title) + '</h1><p>' + esc(s.bookCover) + '</p>' +
       '<div class="ws-meta">' + esc(s.printName) + ': ______________________</div><h2>' + esc(s.bookContents) + '</h2><ol class="bk-toc">' +
       list.map(function (t) { return '<li>' + t.icon + " " + esc(tr(t.title)) + '</li>'; }).join("") + (o.words && decks.length ? '<li>🃏 ' + esc(s.bookWords) + '</li>' : "") + (o.key && o.ex ? '<li>✅ ' + esc(s.printKey) + '</li>' : "") + '</ol></section>';
     var keys = "";
@@ -1998,7 +2017,7 @@
     };
     var key = items.map(function (it, i) { return '<li>' + esc(it.t === "order" ? it.s : it.t === "mc" ? it.o[0] : [].concat(it.a)[0]) + (it.en && it.t !== "order" ? ' <small>— ' + esc(it.en) + '</small>' : "") + '</li>'; }).join("");
     h('<div class="no-print"><a class="back" href="#/topic/' + t.id + '">← ' + esc(tr(t.title)) + '</a><div class="panel print-bar"><div><label class="bk-opt"><input type="checkbox" id="wsKeyOpt"' + (Store.get("wsKey", false) ? " checked" : "") + '> ' + esc(s.printKey) + '</label><br><small class="muted">' + esc(s.printHint) + '</small></div><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>' +
-      '<article class="worksheet"><header><div><small>Russian with Amina · ' + t.level + '</small><h1>' + t.icon + " " + esc(tr(t.title)) + '</h1></div><div class="ws-meta">' + esc(s.printName) + ': ________________<br>' + esc(s.printDate) + ': ____________</div></header>' +
+      '<article class="worksheet"><header><div><small>Learn with Amina · Russian ' + t.level + '</small><h1>' + t.icon + " " + esc(tr(t.title)) + '</h1></div><div class="ws-meta">' + esc(s.printName) + ': ________________<br>' + esc(s.printDate) + ': ____________</div></header>' +
       (t.ins ? '<p class="ws-ins">' + esc(tr(t.ins)) + '</p>' : "") + '<ol class="ws-list">' + items.map(row).join("") + '</ol>' +
       (Store.get("wsKey", false) ? '<section class="ws-key"><h2>✅ ' + esc(s.printKey) + '</h2><ol>' + key + '</ol></section>' : "") + '</article>');
     var wk = document.getElementById("wsKeyOpt"); if (wk) wk.onchange = function () { Store.set("wsKey", wk.checked); renderWorksheet(t); };
@@ -2024,7 +2043,11 @@
         if (CFG.requireLogin === true || parts[0] === "login") return renderAuth("login");
       }
       if (parts[0] === "teacher-panel") return renderTeacherPanel(parts[1]);
+      if (parts[0] === "join") return renderJoin();
     }
+    if (parts[0] === "privacy") return renderPrivacy();
+    if (parts[0] === "premium") return renderPaywall();
+    if (lockedRoute(parts)) return renderPaywall();
     if (parts[0] === "topic" && byId[parts[1]] && byId[parts[1]].isCards) { location.replace("#/cards/" + parts[1]); return; }
     if (parts[0] === "topic" && byId[parts[1]]) return renderTopic(byId[parts[1]]);
     if (parts[0] === "cases") return renderCasesHub();
@@ -2088,7 +2111,7 @@
   /* ---------- welcome page, dashboard with the course path, mistakes notebook ---------- */
   Object.assign(STR.en, {
     navHome: "Home", navGrpLearn: "Learn", navGrpSkills: "Skills", navGrpMore: "More",
-    lnKicker: "Russian A1–C2 · free practice",
+    lnKicker: "Learn with Amina · Russian A1–C2",
     lnTitle: "Learn Russian with Amina",
     lnSub: "A clear path from your first word to fluent Russian: short rules, practice with instant feedback, words, reading and listening — made by a real teacher.",
     lnFind: "Find my level", lnFindT: "5 min test", lnZero: "Start from zero", lnKnow: "I already know my level:",
@@ -2115,7 +2138,7 @@
   });
   Object.assign(STR.ru, {
     navHome: "Главная", navGrpLearn: "Учиться", navGrpSkills: "Навыки", navGrpMore: "Ещё",
-    lnKicker: "Русский A1–C2 · бесплатная практика",
+    lnKicker: "Learn with Amina · русский A1–C2",
     lnTitle: "Учите русский с Аминой",
     lnSub: "Понятный путь от первого слова до свободного русского: короткие правила, упражнения с проверкой, слова, чтение и аудирование — от настоящего преподавателя.",
     lnFind: "Узнать свой уровень", lnFindT: "тест на 5 минут", lnZero: "Начать с нуля", lnKnow: "Я знаю свой уровень:",
@@ -2217,7 +2240,7 @@
     var fresh = !Object.keys(state.progress).length && !Object.keys(Store.get("seen", {})).length;
     var hi = fresh ? s.dbFirst + (state.name ? ", " + state.name : "") : state.name ? s.dbHiName.replace("{n}", state.name) : s.dbHi;
     var html = '<section class="hero dash-hero"><div class="dh-main"><div class="greet">' + esc(hi) + '!</div>' + contCard(lv) + '</div></section>' +
-      '<div class="home-extras">' + placementBanner() + '<div class="dash-row">' + goalBlock() + reviewBlock() + misBox() + '</div></div>' +
+      accessBanner() + '<div class="home-extras">' + placementBanner() + '<div class="dash-row">' + goalBlock() + reviewBlock() + misBox() + '</div></div>' +
       '<div class="level-head course-head"><div><h2>' + esc(s.crTitle.replace("{lv}", lv)) + '</h2><p>' + esc(s.crLessons.replace("{d}", p.done).replace("{n}", p.total)) + '</p></div>' +
       '<a class="btn light small" href="#/practice/' + lv + '">' + esc(s.crAll.replace("{lv}", lv)) + ' →</a></div>' +
       '<div class="lv-chips" aria-label="' + esc(s.crOther) + '">' + LEVELS.map(function (l) {
@@ -2229,7 +2252,7 @@
   }
 
   Object.assign(STR.en, {
-    sgTitle: "Get a personal reply from Amina", sgText: "Write a text or record your voice — Amina reads it, listens and replies with corrections. Log in to send your work; you can sign up with an invite code from your teacher.", sgSignup: "I have an invite code",
+    sgTitle: "Get a personal reply from Amina", sgText: "Write a text or record your voice — Amina reads it, listens and replies with corrections. Log in or start your free 7-day trial to send your work.", sgSignup: "I have an invite code",
     lnStats: [["topics"], ["exercises"], ["words"], ["texts & audio"]],
     lnTryK: "Try it now", lnTryT: "This is what practice feels like", lnTryS: "Pick an answer — you get the check, the rule and the translation at once.",
     lnTryNext: "Next question", lnTryEnd: "That's it! Ready for a whole course like this?",
@@ -2251,7 +2274,7 @@
     lnEndT: "Your Russian starts with one small step", lnEndS: "Take the 5-minute test and get your personal course."
   });
   Object.assign(STR.ru, {
-    sgTitle: "Получите личный ответ от Амины", sgText: "Напишите текст или запишите голос — Амина прочитает, послушает и ответит с исправлениями. Чтобы отправить работу, войдите в аккаунт; зарегистрироваться можно по коду от преподавателя.", sgSignup: "У меня есть код",
+    sgTitle: "Получите личный ответ от Амины", sgText: "Напишите текст или запишите голос — Амина прочитает, послушает и ответит с исправлениями. Чтобы отправить работу, войдите или начните бесплатную пробную неделю.", sgSignup: "У меня есть код",
     lnStats: [["тем"], ["упражнений"], ["слов"], ["текстов и аудио"]],
     lnTryK: "Попробуйте", lnTryT: "Вот так выглядит практика", lnTryS: "Выберите ответ — сразу увидите проверку, правило и перевод.",
     lnTryNext: "Следующий вопрос", lnTryEnd: "Вот и всё! Готовы к целому курсу в таком формате?",
@@ -2279,7 +2302,8 @@
     var nums = [topics.filter(function (t) { return !t.isCards; }).length, nEx, nW, texts.length + listens.length];
     var html = '<section class="land-hero"><div class="lh-text"><span class="lh-kicker">' + esc(s.lnKicker) + '</span><h1>' + esc(s.lnTitle) + '</h1><p>' + esc(s.lnSub) + '</p>' +
       '<div class="lh-cta"><a class="btn coral big" href="#/placement">' + esc(s.lnFind) + ' <small>· ' + esc(s.lnFindT) + '</small></a><a class="btn white big" href="#/start/A1">' + esc(s.lnZero) + '</a></div>' +
-      '<div class="lh-know"><span>' + esc(s.lnKnow) + '</span>' + LEVELS.map(function (lv) { return '<a href="#/start/' + lv + '">' + lv + '</a>'; }).join("") + '</div></div>' +
+      '<div class="lh-know"><span>' + esc(s.lnKnow) + '</span>' + LEVELS.map(function (lv) { return '<a href="#/start/' + lv + '">' + lv + '</a>'; }).join("") + '</div>' +
+      (ACC.on ? '<p class="lh-free">✓ ' + esc(s.lnFreeNote) + '</p>' : "") + '</div>' +
       '<div class="lh-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ mood: "happy" }) : "") + '</div>' +
       '<div class="lh-stats">' + nums.map(function (n, i) { return '<div><b>' + n.toLocaleString("en").replace(/,/g, " ") + '</b><span>' + esc(s.lnStats[i][0]) + '</span></div>'; }).join("") + '</div></section>';
     /* try it */
@@ -2385,6 +2409,192 @@
     showRule(byId[b.dataset.rule]);
   });
 
+  /* ---------- access: guests get the first lessons, sign-up gives a 7-day trial, invited students get everything ---------- */
+  Object.assign(STR.en, {
+    pwK: "Full course", pwT: "This part is in the full course", pwS: "Create a free account and get 7 days of full access — every level, every section. No card needed.",
+    pwPerks: ["All lessons A1–C2: rules, practice and words", "Reading, listening, trainers and level tests", "Send writing and voice to Amina for a personal reply", "Your progress saved on every device"],
+    pwTry: "Try free for 7 days", pwNote: "The first 3 lessons of every level stay free without an account.", pwBack: "Back to my course",
+    pwExpK: "Free week is over", pwExpT: "Your free week has ended", pwExpS: "I hope you enjoyed it! The first 3 lessons of every level stay open. To keep the full course, press the button — I'll get your request and contact you.",
+    pwContact: "I want to continue", pwReqSent: "Request sent! Amina will contact you at the email you signed up with.", tpReq: "Asks to continue", tpReqN: "Requests to continue: {n}", pwExpNote: "Your progress is saved and will be waiting for you.",
+    abGuestT: "You're using the free version", abGuestS: "First 3 lessons of every level. Get 7 days of everything for free.",
+    abTrialT: "Free trial · days left: {n}", abTrialS: "Everything is open. Make the most of it!",
+    abExpT: "Your free week has ended", abExpS: "The first 3 lessons of every level are still open.",
+    lnFreeNote: "First lessons free · 7-day full trial · no card",
+    onGoalQ: "Why are you learning Russian?", onSrcQ: "How did you hear about this site?", onMinQ: "How much time a day do you want to practise?", onLvQ: "What's your level?",
+    onGoal: [["travel", "Travel", "✈️"], ["work", "Work", "💼"], ["family", "Family & friends", "❤️"], ["study", "Study", "🎓"], ["culture", "Culture & fun", "🎭"], ["other", "Something else", "✨"]],
+    onSrc: [["tiktok", "TikTok", "📱"], ["instagram", "Instagram", "📷"], ["youtube", "YouTube", "📺"], ["google", "Google search", "🔍"], ["friend", "A friend", "🤝"], ["preply", "Preply", "🧑‍🎓"], ["other", "Other", "✨"]],
+    onMin: [["5", "5 min · casual", "☕"], ["10", "10 min · regular", "⏰"], ["20", "20 min · serious", "🔥"], ["30", "30+ min · intense", "🚀"]],
+    onLvTest: "I'm not sure — I'll take the 5-minute test", onLvZero: "Complete beginner",
+    suT: "Create your free account", suS: "7 days of full access, no card needed. Have a code from your teacher? You get full access right away.",
+    suNews: "Send me Russian tips and news by email (optional)", suAgree: "By creating an account you agree to the", suPrivacy: "Privacy Policy", suCode: "I have an invite code from my teacher",
+    prTitle: "Privacy Policy", tpAccFull: "Full access", tpAccTrial: "Trial until {d}", tpAccExp: "Trial ended", tpGiveFull: "Give full access", tpGiveTrial: "+7 days trial",
+    tpSrcTitle: "Where students come from", tpGoalTitle: "Why they learn", tpNewsOk: "agreed to emails"
+  });
+  Object.assign(STR.ru, {
+    pwK: "Полный курс", pwT: "Эта часть — в полном курсе", pwS: "Создайте бесплатный аккаунт и получите 7 дней полного доступа: все уровни и все разделы. Карта не нужна.",
+    pwPerks: ["Все уроки A1–C2: правила, практика и слова", "Чтение, аудирование, тренажёры и тесты уровня", "Письменные и голосовые работы Амине с личным ответом", "Прогресс сохраняется на всех устройствах"],
+    pwTry: "7 дней бесплатно", pwNote: "Первые 3 урока каждого уровня остаются бесплатными и без аккаунта.", pwBack: "Вернуться к курсу",
+    pwExpK: "Бесплатная неделя закончилась", pwExpT: "Ваша бесплатная неделя закончилась", pwExpS: "Надеюсь, вам понравилось! Первые 3 урока каждого уровня остаются открытыми. Чтобы продолжить полный курс, нажмите кнопку — я получу заявку и свяжусь с вами.",
+    pwContact: "Хочу продолжить", pwReqSent: "Заявка отправлена! Амина свяжется с вами по email, который вы указали при регистрации.", tpReq: "Просит продолжить", tpReqN: "Заявок на продолжение: {n}", pwExpNote: "Ваш прогресс сохранён и будет вас ждать.",
+    abGuestT: "Вы пользуетесь бесплатной версией", abGuestS: "Первые 3 урока каждого уровня. Получите всё на 7 дней бесплатно.",
+    abTrialT: "Пробный период · осталось дней: {n}", abTrialS: "Всё открыто. Используйте по максимуму!",
+    abExpT: "Ваша бесплатная неделя закончилась", abExpS: "Первые 3 урока каждого уровня всё ещё открыты.",
+    lnFreeNote: "Первые уроки бесплатно · 7 дней полного доступа · без карты",
+    onGoalQ: "Зачем вы учите русский?", onSrcQ: "Откуда вы узнали о сайте?", onMinQ: "Сколько времени в день хотите заниматься?", onLvQ: "Какой у вас уровень?",
+    onGoal: [["travel", "Путешествия", "✈️"], ["work", "Работа", "💼"], ["family", "Семья и друзья", "❤️"], ["study", "Учёба", "🎓"], ["culture", "Культура и для себя", "🎭"], ["other", "Другое", "✨"]],
+    onSrc: [["tiktok", "TikTok", "📱"], ["instagram", "Instagram", "📷"], ["youtube", "YouTube", "📺"], ["google", "Поиск Google", "🔍"], ["friend", "От друга", "🤝"], ["preply", "Preply", "🧑‍🎓"], ["other", "Другое", "✨"]],
+    onMin: [["5", "5 мин · спокойно", "☕"], ["10", "10 мин · регулярно", "⏰"], ["20", "20 мин · серьёзно", "🔥"], ["30", "30+ мин · интенсивно", "🚀"]],
+    onLvTest: "Не уверен(а) — пройду тест за 5 минут", onLvZero: "Совсем с нуля",
+    suT: "Создайте бесплатный аккаунт", suS: "7 дней полного доступа, карта не нужна. Есть код от преподавателя? Тогда полный доступ сразу.",
+    suNews: "Присылать мне советы по русскому и новости на почту (по желанию)", suAgree: "Создавая аккаунт, вы соглашаетесь с", suPrivacy: "Политикой конфиденциальности", suCode: "У меня есть код от преподавателя",
+    prTitle: "Политика конфиденциальности", tpAccFull: "Полный доступ", tpAccTrial: "Пробный до {d}", tpAccExp: "Пробный закончился", tpGiveFull: "Дать полный доступ", tpGiveTrial: "+7 дней пробного",
+    tpSrcTitle: "Откуда приходят ученики", tpGoalTitle: "Зачем учат", tpNewsOk: "согласились на письма"
+  });
+
+  var FREE_LESSONS = 3, FREE_IDS = null;
+  function freeIds() {
+    if (FREE_IDS) return FREE_IDS;
+    FREE_IDS = {};
+    LEVELS.forEach(function (lv) { courseOf(lv).slice(0, FREE_LESSONS).forEach(function (ls) { FREE_IDS[ls.t.id] = 1; ls.decks.forEach(function (d) { FREE_IDS[d.id] = 1; }); }); });
+    return FREE_IDS;
+  }
+  function accessLevel() {
+    if (!ACC.on) return "full";
+    if (!ACC.user) return "guest";
+    if (isTeacher()) return "full";
+    var p = ACC.profile || {};
+    if (p.access === "full") return "full";
+    if (p.trial_ends && new Date(p.trial_ends).getTime() > Date.now()) return "trial";
+    return "expired";
+  }
+  function hasFull() { var a = accessLevel(); return a === "full" || a === "trial"; }
+  function lockedRoute(p) {
+    if (hasFull()) return false;
+    var a = p[0], id = p[1];
+    if (a === "topic" || a === "theory" || a === "print") return !!byId[id] && !freeIds()[id];
+    if (a === "cards") { if (id === "mix") return true; return !!byId[id] && !freeIds()[id]; }
+    if (a === "cases" || a === "trainers" || a === "tests") return true;
+    if (a === "reading" && textById[id]) return sectionItems("reading", textById[id].level)[0] !== textById[id];
+    if (a === "listening" && listenById[id]) return sectionItems("listening", listenById[id].level)[0] !== listenById[id];
+    if (a === "send" && ACC.user) return true;
+    return false;
+  }
+  /* small lock on links that lead to the full course */
+  function markLocks(root) {
+    if (!root || hasFull()) return;
+    root.querySelectorAll('a[href^="#/"]').forEach(function (a) {
+      var p = a.getAttribute("href").replace(/^#\/?/, "").split("/");
+      if (!lockedRoute(p)) return;
+      a.classList.add("paid");
+      if (a.classList.contains("card") && !a.querySelector(".lk-badge")) a.insertAdjacentHTML("beforeend", '<span class="lk-badge">' + ICON_SVG.lock + '</span>');
+    });
+  }
+  function renderPaywall() {
+    var s = L(), exp = accessLevel() === "expired";
+    setBuddy(false);
+    h('<div class="paywall">' + avState(exp ? "think" : "happy", "pw-av") + '<span class="sec-k">' + esc(exp ? s.pwExpK : s.pwK) + '</span><h1>' + esc(exp ? s.pwExpT : s.pwT) + '</h1>' +
+      '<p class="pw-sub">' + esc(exp ? s.pwExpS : s.pwS) + '</p><ul class="pw-perks">' + s.pwPerks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join("") + '</ul><div class="btn-row center">' +
+      (exp ? '<button class="btn coral big" id="pwReq">' + esc(s.pwContact) + '</button>' + (CFG.bookingUrl ? '<a class="btn light big" href="' + esc(CFG.bookingUrl) + '" target="_blank" rel="noopener">' + esc(s.bookBtn) + ' ↗</a>' : "")
+           : '<a class="btn coral big" href="#/join">' + esc(s.pwTry) + '</a><a class="btn light big" href="#/login">' + esc(s.aLogin) + '</a>') +
+      '</div><p class="muted small" id="pwNote">' + esc(exp ? s.pwExpNote : s.pwNote) + '</p><a class="back" href="#/">← ' + esc(s.pwBack) + '</a></div>');
+    var rb = document.getElementById("pwReq"); if (!rb) return;
+    function sent() { rb.disabled = true; rb.textContent = "✓ " + s.pwContact; var n = document.getElementById("pwNote"); n.textContent = s.pwReqSent; n.className = "pw-sent"; }
+    ACC.sb.from("access_requests").select("student_id").eq("student_id", ACC.user.id).maybeSingle().then(function (r) { if (r && r.data) sent(); });
+    rb.onclick = function () {
+      rb.disabled = true;
+      ACC.sb.from("access_requests").insert({ student_id: ACC.user.id }).then(function (r) {
+        if (r.error && !/duplicate|unique/i.test(r.error.message || "")) { rb.disabled = false; return alert(authError(r.error)); }
+        sent();
+      });
+    };
+  }
+  function accessBanner() {
+    var s = L(), a = accessLevel();
+    if (a === "guest") return '<a class="acc-banner" href="#/join"><div><b>' + esc(s.abGuestT) + '</b><span>' + esc(s.abGuestS) + '</span></div><i>' + esc(s.pwTry) + ' →</i></a>';
+    if (a === "trial") {
+      var d = Math.max(1, Math.ceil((new Date(ACC.profile.trial_ends).getTime() - Date.now()) / 864e5));
+      return '<div class="acc-banner trial"><div><b>' + esc(s.abTrialT.replace("{n}", d)) + '</b><span>' + esc(s.abTrialS) + '</span></div></div>';
+    }
+    if (a === "expired") return '<a class="acc-banner exp" href="#/premium"><div><b>' + esc(s.abExpT) + '</b><span>' + esc(s.abExpS) + '</span></div><i>' + esc(s.pwContact) + ' →</i></a>';
+    return "";
+  }
+
+  /* ---------- first visit: a few questions, then the account ---------- */
+  var ONB = null;
+  function renderJoin() {
+    if (!ACC.on || ACC.user) { location.replace("#/"); return; }
+    ONB = ONB || Object.assign({ step: 0 }, Store.get("onb", {}));
+    drawJoin();
+  }
+  function drawJoin() {
+    setBuddy(false);
+    var s = L(), st = ONB.step;
+    if (st >= 4) return renderAuth("signup");
+    var Q = [["goal", s.onGoalQ, s.onGoal], ["source", s.onSrcQ, s.onSrc], ["minutes", s.onMinQ, s.onMin], ["level", s.onLvQ, null]][st];
+    var opts = Q[2] ? Q[2].map(function (o) { return '<button class="onb-opt' + (ONB[Q[0]] === o[0] ? " on" : "") + '" data-v="' + o[0] + '"><span class="icon">' + o[2] + '</span><b>' + esc(o[1]) + '</b></button>'; }).join("")
+      : LEVELS.map(function (lv) { return '<button class="onb-opt lv' + (ONB.level === lv ? " on" : "") + '" data-v="' + lv + '"><span class="lv-b">' + lv + '</span><b>' + esc(lv === "A1" ? s.onLvZero : tr(LEVEL_NAMES[lv])) + '</b></button>'; }).join("") +
+        '<button class="onb-opt wide' + (ONB.level === "test" ? " on" : "") + '" data-v="test"><span class="icon">🧭</span><b>' + esc(s.onLvTest) + '</b></button>';
+    h('<div class="onb"><div class="onb-top">' + (st ? '<button class="onb-back" id="onbBack" aria-label="back">←</button>' : '<a class="onb-back" href="#/" aria-label="back">←</a>') +
+      '<div class="bar"><i style="width:' + Math.round((st + 1) / 5 * 100) + '%"></i></div><span>' + (st + 1) + ' / 5</span></div>' +
+      '<div class="onb-q">' + avState("happy", "onb-av") + '<h1>' + esc(Q[1]) + '</h1></div><div class="onb-opts' + (Q[2] ? "" : " lv-pick") + '">' + opts + '</div></div>');
+    app.querySelectorAll(".onb-opt").forEach(function (b) {
+      b.onclick = function () {
+        var v = b.dataset.v; ONB[Q[0]] = v;
+        if (Q[0] === "minutes") Store.set("goal", { "5": 20, "10": 50, "20": 100, "30": 150 }[v] || 50);
+        if (Q[0] === "level" && LEVELS.indexOf(v) > -1) startLevel(v);
+        Store.set("onb", { goal: ONB.goal, source: ONB.source, minutes: ONB.minutes, level: ONB.level });
+        ONB.step++; drawJoin();
+      };
+    });
+    var bk = document.getElementById("onbBack"); if (bk) bk.onclick = function () { ONB.step--; drawJoin(); };
+  }
+
+  /* ---------- privacy policy (plain language) ---------- */
+  function renderPrivacy() {
+    var ru = state.lang === "ru", s = L();
+    var P = ru ? [
+      ["Что мы собираем", "Имя, email и пароль (пароль хранится в зашифрованном виде), ответы на вопросы при регистрации (зачем вы учите русский, откуда узнали о сайте, сколько времени готовы заниматься, уровень), ваш прогресс на сайте, а также тексты и голосовые записи, которые вы сами отправляете преподавателю."],
+      ["Зачем", "Чтобы сохранять ваш прогресс, открывать доступ к курсу, отвечать на ваши работы и улучшать сайт. Письма с советами и новостями мы присылаем, только если вы сами отметили согласие."],
+      ["Где хранится", "Данные хранятся у сервиса Supabase. Мы не продаём и не передаём ваши данные третьим лицам для рекламы."],
+      ["Ваши права", "Вы можете попросить показать, исправить или удалить ваши данные и аккаунт, а также в любой момент отказаться от писем — просто напишите нам."],
+      ["Контакты", "Learn with Amina — Амина Файзова. Связаться можно через ваш аккаунт на сайте (раздел «Письмо и речь») или на уроке."]
+    ] : [
+      ["What we collect", "Your name, email and password (the password is stored encrypted), your answers when you sign up (why you learn Russian, how you found the site, how much time you want to practise, your level), your progress on the site, and the texts and voice recordings you choose to send to the teacher."],
+      ["Why", "To save your progress, give you access to the course, reply to your work and improve the site. We only send tips and news by email if you ticked the box to agree."],
+      ["Where it is stored", "Your data is stored with Supabase. We never sell your data or share it with third parties for advertising."],
+      ["Your rights", "You can ask us to show, correct or delete your data and your account, and you can stop the emails at any time — just write to us."],
+      ["Contact", "Learn with Amina — Amina Faizova. You can reach us through your account on the site (Write & Speak) or during a lesson."]
+    ];
+    h('<article class="panel th privacy"><h1>' + esc(s.prTitle) + '</h1>' + P.map(function (x) { return '<h3>' + esc(x[0]) + '</h3><p>' + esc(x[1]) + '</p>'; }).join("") +
+      '<p class="muted small">' + (ru ? "Обновлено: декабрь 2026" : "Updated: December 2026") + '</p></article>');
+  }
+
+  /* ---------- teacher: where students come from ---------- */
+  function tpSourceStats(students) {
+    var s = L(), src = {}, goal = {}, news = 0, n = 0;
+    students.forEach(function (st) {
+      var i = st.signup_info || {}; if (!Object.keys(i).length) return; n++;
+      if (i.source) src[i.source] = (src[i.source] || 0) + 1;
+      if (i.goal) goal[i.goal] = (goal[i.goal] || 0) + 1;
+      if (st.news_ok) news++;
+    });
+    if (!n) return "";
+    function bars(m, list) {
+      var names = {}; list.forEach(function (o) { names[o[0]] = o[1]; });
+      return Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }).map(function (k) {
+        return '<div class="src-row"><span>' + esc(names[k] || k) + '</span><div class="bar"><i style="width:' + Math.round(m[k] / n * 100) + '%"></i></div><b>' + m[k] + '</b></div>';
+      }).join("");
+    }
+    return '<div class="tp-src"><div><h3>' + esc(s.tpSrcTitle) + '</h3>' + bars(src, s.onSrc) + '</div><div><h3>' + esc(s.tpGoalTitle) + '</h3>' + bars(goal, s.onGoal) +
+      '<p class="muted small">' + news + " / " + n + " " + esc(s.tpNewsOk) + '</p></div></div>';
+  }
+  function tpAccessTag(st) {
+    var s = L();
+    if (st.access === "full") return '<span class="tag ok">' + esc(s.tpAccFull) + '</span>';
+    var live = st.trial_ends && new Date(st.trial_ends).getTime() > Date.now();
+    return '<span class="tag ' + (live ? "trial" : "late") + '">' + esc(live ? s.tpAccTrial.replace("{d}", fmtDate(st.trial_ends)) : s.tpAccExp) + '</span>';
+  }
+
   function renderPractice() {
     var s = L();
     var totalEx = topics.reduce(function (n, t) { return n + t.items.length; }, 0);
@@ -2421,6 +2631,7 @@
       b.onclick = function () { location.hash = "#/practice/" + b.dataset.level; };
     });
     document.getElementById("mixedBtn").onclick = function () {
+      if (!hasFull()) { location.hash = "#/premium"; return; }
       var pool = [];
       lt.forEach(function (t) { pool = pool.concat(t.isCards ? cardQuestions(t) : t.items.map(function (i) { return { item: i, topic: t }; })); });
       startRun({ title: s.mixed + " · " + state.level, topicId: null, questions: shuffle(pool).slice(0, 20) });

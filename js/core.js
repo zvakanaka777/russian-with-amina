@@ -1,4 +1,4 @@
-/* Russian with Amina — data helpers.
+/* Learn with Amina — data helpers.
    To add exercises, open a file in /data and use:
    M("question with ___", ["correct", "wrong", "wrong"], "explanation")   multiple choice (correct answer FIRST, it is shuffled automatically)
    I("question with ___ (hint)", "answer" or ["answer", "alternative"], "explanation")   type the word
