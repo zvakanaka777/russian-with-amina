@@ -332,7 +332,7 @@
     else hb.textContent = state.name ? L().hello + ", " + state.name + " ✎" : L().guest;
     document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = L()[el.dataset.t]; });
     document.querySelectorAll("[data-ph]").forEach(function (el) { el.placeholder = L()[el.dataset.ph]; });
-    var pp = location.hash.replace(/^#\/?/, "").split("/"), sec = "practice";
+    var pp = location.hash.replace(/^#\/?/, "").split("/"), sec = pp[0] === "" || pp[0] === "course" ? "home" : "practice";
     if (pp[0] === "cases" || (byId[pp[1]] && isCaseSec(byId[pp[1]]))) sec = "cases";
     else if (pp[0] === "theory") sec = "theory";
     else if (pp[0] === "reading") sec = "reading";
@@ -381,7 +381,7 @@
   var ACC = { on: !!(CFG.supabaseUrl && CFG.supabaseKey), sb: null, user: null, profile: null, ready: false, recovery: false, msg: "" };
   function isTeacher() { return !!(ACC.profile && ACC.profile.role === "teacher"); }
   /* downloading whole levels as PDF is only for the teacher */
-  function canBook() { return ACC.on ? isTeacher() : Store.get("teacher", false); }
+  function canBook() { return ACC.on ? isTeacher() && Store.get("teacher", false) : Store.get("teacher", false); }   /* only in teacher mode, never in the student view */
   function unlockAll() { return ACC.on ? isTeacher() && Store.get("teacher", false) : Store.get("teacher", false); }
   function syncedKeys() {
     var out = [];
@@ -1616,7 +1616,7 @@
     award(true, 30);
     h('<div class="panel center tr-result">' + avState("cheer", "res-av") + '<h2>' + esc(s.plResult) + ': <span class="pl-big">' + lv + '</span></h2>' +
       '<p class="muted">' + esc(tr(LEVEL_NAMES[lv])) + '</p>' + (passedLv ? '<p class="muted small">' + esc(s.plExplain.replace("{lv}", passedLv)) + '</p>' : "") +
-      '<div class="btn-row center"><a class="btn" id="plLevel" href="#/level/' + lv + '">' + esc(passedLv ? s.plGoLevel.replace("{lv}", lv) : s.plStartA1) + ' →</a><a class="btn light" href="#/placement">🔁 ' + esc(s.plRetake) + '</a></div></div>');
+      '<div class="btn-row center"><a class="btn" id="plLevel" href="#/start/' + lv + '">' + esc(passedLv ? s.plGoLevel.replace("{lv}", lv) : s.plStartA1) + ' →</a><a class="btn light" href="#/placement">🔁 ' + esc(s.plRetake) + '</a></div></div>');
     PL = null;
   }
   function placementBanner() {
@@ -1931,7 +1931,7 @@
     h('<a class="back" href="#/culture">← ' + esc(s.culAll) + '</a><article class="panel th culture"><div class="topic-head"><div class="icon">' + a.icon + '</div><div><span class="tag">' + a.level + " · " + esc(s.culTitle) + '</span><h1>' + esc(a.title.en) + '</h1><p class="muted">' + esc(a.title.ru) + '</p></div></div>' +
       a.body.map(function (p) { return '<p>' + p + '</p>'; }).join("") +
       '<h3>📌 ' + esc(s.culWords) + '</h3><div class="cul-words">' + a.words.map(function (w) { return '<div>' + sayBtn(w[0], "small") + '<b>' + esc(w[0]) + '</b><span>' + esc(w[1]) + '</span></div>'; }).join("") + '</div>' +
-      '<div class="th-foot no-print"><button class="btn light" data-print>🖨 ' + esc(s.printBtn) + '</button></div></article>');
+      '</article>');
     /* bold Russian words in the text can be heard */
     app.querySelectorAll(".culture p b").forEach(function (b) { if (/[а-яё]/i.test(b.textContent)) { b.classList.add("say-word"); b.title = "🔊"; b.onclick = function () { speak(b.textContent, 0.85); }; } });
   }
@@ -2007,15 +2007,16 @@
     renderHeader();
     var hash = location.hash.replace(/^#\/?/, "");
     var parts = hash.split("/");
-    setBuddy(!parts[1] || parts[1] === "level");
+    setBuddy((!parts[1] || parts[1] === "level") && ["", "course", "start", "practice", "level", "mistakes", "next"].indexOf(parts[0]) < 0);
     if (typeof stopRec === "function") stopRec();
+    if (Buddy) Buddy.hide();   /* an old message should not hang over the new page */
     if (ACC.on) {
       if (!ACC.sb) return h('<div class="panel center"><h2>⚠️</h2><p>' + esc(L().eNet) + '</p></div>');
       if (!ACC.ready) return h('<div class="panel center muted">' + avState("think", "load-av") + esc(L().aLoading) + '</div>');
       if (ACC.recovery) return renderAuth("newpass");
       if (!ACC.user) {
         if (parts[0] === "signup" || parts[0] === "forgot") return renderAuth(parts[0]);
-        if (CFG.requireLogin !== false || parts[0] === "login") return renderAuth("login");
+        if (CFG.requireLogin === true || parts[0] === "login") return renderAuth("login");
       }
       if (parts[0] === "teacher-panel") return renderTeacherPanel(parts[1]);
     }
@@ -2068,20 +2069,254 @@
       else if (byId[parts[1]]) return renderTheory(byId[parts[1]]);
       return renderTheoryHome();
     }
-    if (parts[0] === "level" && LEVELS.indexOf(parts[1]) > -1) { state.level = parts[1]; Store.set("level", state.level); }
-    renderHome();
+    if (parts[0] === "mistakes") return renderMistakes();
+    if (parts[0] === "start" && LEVELS.indexOf(parts[1]) > -1) { startLevel(parts[1]); location.replace("#/"); return; }
+    if (parts[0] === "course" && LEVELS.indexOf(parts[1]) > -1) { startLevel(parts[1]); return renderDashboard(); }
+    if (parts[0] === "next") { var nx = nextStep(state.level); location.replace(nx ? nx.st.href : "#/"); return; }
+    if ((parts[0] === "level" || parts[0] === "practice") && LEVELS.indexOf(parts[1]) > -1) { state.level = parts[1]; Store.set("level", state.level); }
+    if (parts[0] === "level" || parts[0] === "practice") return renderPractice();
+    if (isStarted()) renderDashboard(); else renderLanding();
   }
   window.addEventListener("hashchange", route);
 
   /* ---------- home ---------- */
-  function renderHome() {
-    setTimeout(function () { var hero = app.querySelector(".hero"); if (hero && !app.querySelector(".wotd")) hero.insertAdjacentHTML("afterend", wotdBlock()); injectHomeExtras(); injectSchool(); checkBadges(true); }, 0);
+  /* ---------- welcome page, dashboard with the course path, mistakes notebook ---------- */
+  Object.assign(STR.en, {
+    navHome: "Home", navGrpLearn: "Learn", navGrpSkills: "Skills", navGrpMore: "More",
+    lnKicker: "Russian A1–C2 · free practice",
+    lnTitle: "Learn Russian with Amina",
+    lnSub: "A clear path from your first word to fluent Russian: short rules, practice with instant feedback, words, reading and listening — made by a real teacher.",
+    lnFind: "Find my level", lnFindT: "5 min test", lnZero: "Start from zero", lnKnow: "I already know my level:",
+    lnHow: "How every lesson works",
+    lnSteps: [["Learn the rule", "A short explanation with tables and examples — no long lectures."],
+              ["Practise", "20 exercises with instant feedback and English translations."],
+              ["Learn the words", "Flashcards that come back right before you forget them."],
+              ["Fix your mistakes", "Every wrong answer goes to your notebook, so you can repeat it."]],
+    lnInside: "Everything in one place",
+    lnT: { theory: "Short rules with tables", practice: "{n} exercises", cards: "{n} words", reading: "{n} texts with tasks",
+           listening: "{n} dialogues and stories", trainers: "Dictation, speaking, crosswords", send: "Texts and voice for the teacher", culture: "Holidays, food, traditions" },
+    lnAboutT: "Hi, I'm Amina!",
+    lnAbout: "I'm a Russian teacher and I work with students of every level — from the first letter to fluent speech. I made this site so my students can practise between our lessons. Now you can use it too.",
+    lnGo: "Start learning", lnBottom: "Ready? It takes 5 minutes to find your level.",
+    dbHi: "Welcome back", dbHiName: "Welcome back, {n}", dbFirst: "Let's start", dbStart: "Start", dbCont: "Continue", dbNext: "Next step", dbLesson: "Lesson {n}",
+    stRule: "Rule", stPractice: "Practice", stWords: "Words",
+    crTitle: "Your {lv} course", crLessons: "{d} of {n} lessons done", crAll: "All {lv} topics", crTestT: "Final test of the level",
+    crDoneLv: "Level complete! Ready for {lv}?", crAllDone: "You have finished the whole course. Amazing!", crGoNext: "Go to {lv}", crCont: "Continue the course",
+    crOther: "Course level",
+    misTitle: "My mistakes", misSub: "Every wrong answer lands here. Practise them until the notebook is empty.",
+    misNone: "No mistakes here. When you answer something wrong, it will appear in this notebook.",
+    misGo: "Practise {n} mistakes", misRule: "Repeat the rule", misBoxN: "{n} to fix", misBox0: "Nothing to fix",
+    ruleBtn: "Repeat the rule", ruleClose: "Back to the exercise", misFixedNote: "Fixed — removed from your mistakes"
+  });
+  Object.assign(STR.ru, {
+    navHome: "Главная", navGrpLearn: "Учиться", navGrpSkills: "Навыки", navGrpMore: "Ещё",
+    lnKicker: "Русский A1–C2 · бесплатная практика",
+    lnTitle: "Учите русский с Аминой",
+    lnSub: "Понятный путь от первого слова до свободного русского: короткие правила, упражнения с проверкой, слова, чтение и аудирование — от настоящего преподавателя.",
+    lnFind: "Узнать свой уровень", lnFindT: "тест на 5 минут", lnZero: "Начать с нуля", lnKnow: "Я знаю свой уровень:",
+    lnHow: "Как устроен каждый урок",
+    lnSteps: [["Правило", "Короткое объяснение с таблицами и примерами — без длинных лекций."],
+              ["Практика", "20 упражнений с мгновенной проверкой и переводом на английский."],
+              ["Слова", "Карточки возвращаются как раз тогда, когда вы начинаете их забывать."],
+              ["Работа над ошибками", "Каждая ошибка попадает в тетрадь, чтобы её можно было повторить."]],
+    lnInside: "Всё в одном месте",
+    lnT: { theory: "Короткие правила с таблицами", practice: "{n} упражнений", cards: "{n} слов", reading: "{n} текстов с заданиями",
+           listening: "{n} диалогов и историй", trainers: "Диктант, говорение, кроссворды", send: "Тексты и голос для преподавателя", culture: "Праздники, еда, традиции" },
+    lnAboutT: "Привет, я Амина!",
+    lnAbout: "Я преподаю русский язык и занимаюсь со студентами любого уровня — от первой буквы до свободной речи. Я сделала этот сайт, чтобы мои ученики могли заниматься между уроками. Теперь им можете пользоваться и вы.",
+    lnGo: "Начать учиться", lnBottom: "Готовы? Чтобы узнать свой уровень, нужно 5 минут.",
+    dbHi: "С возвращением", dbHiName: "С возвращением, {n}", dbFirst: "Начнём", dbStart: "Начать", dbCont: "Продолжить", dbNext: "Следующий шаг", dbLesson: "Урок {n}",
+    stRule: "Правило", stPractice: "Практика", stWords: "Слова",
+    crTitle: "Ваш курс {lv}", crLessons: "Пройдено уроков: {d} из {n}", crAll: "Все темы {lv}", crTestT: "Итоговый тест уровня",
+    crDoneLv: "Уровень пройден! Переходим на {lv}?", crAllDone: "Вы прошли весь курс. Невероятно!", crGoNext: "Перейти на {lv}", crCont: "Продолжить курс",
+    crOther: "Уровень курса",
+    misTitle: "Мои ошибки", misSub: "Сюда попадает каждый неправильный ответ. Повторяйте, пока тетрадь не станет пустой.",
+    misNone: "Ошибок нет. Когда вы ответите неправильно, задание появится в этой тетради.",
+    misGo: "Повторить ошибки: {n}", misRule: "Повторить правило", misBoxN: "Исправить: {n}", misBox0: "Исправлять нечего",
+    ruleBtn: "Повторить правило", ruleClose: "Вернуться к заданию", misFixedNote: "Исправлено — убрано из ошибок"
+  });
+
+  /* the course: every grammar topic of a level is a lesson (rule → practice → words), the level test closes it */
+  function courseOf(lv) {
+    var g = levelTopics(lv).filter(function (t) { return !isCaseSec(t); }), d = levelDecks(lv).filter(function (t) { return !isCaseSec(t); }), out = [];
+    g.forEach(function (t, i) { out.push({ n: i + 1, t: t, decks: [] }); });
+    d.forEach(function (dk, j) { var k = Math.min(g.length - 1, Math.floor(j * g.length / d.length)); if (out[k]) out[k].decks.push(dk); });
+    return out;
+  }
+  function seenRule(id) { return !!Store.get("seen", {})[id]; }
+  function markSeen(id) { var m = Store.get("seen", {}); if (!m[id]) { m[id] = Date.now(); Store.set("seen", m); } }
+  function deckDone(dk) { return knownOf(dk).length >= Math.ceil(dk.items.length / 2) || best(dk.id) >= 60; }
+  function stepsOf(ls) {
+    var s = L(), t = ls.t, out = [];
+    if (RWA.theory[t.id]) out.push({ label: s.stRule, href: "#/theory/" + t.id, done: seenRule(t.id) || best(t.id) >= 60 });
+    out.push({ label: s.stPractice, href: "#/topic/" + t.id, done: best(t.id) >= 60 });
+    ls.decks.forEach(function (dk) { out.push({ label: s.stWords + ": " + tr(dk.title), href: "#/cards/" + dk.id, done: deckDone(dk) }); });
+    return out;
+  }
+  var TEST_PASS = 66;
+  function testDone(lv) { return !(RWA.tests || {})[lv] || (Store.get("tests", {})[lv] || 0) >= TEST_PASS; }
+  function nextStep(lv) {
+    var c = courseOf(lv);
+    for (var i = 0; i < c.length; i++) { var st = stepsOf(c[i]); for (var j = 0; j < st.length; j++) if (!st[j].done) return { ls: c[i], st: st[j], j: j }; }
+    if (!testDone(lv)) return { test: true, st: { label: L().crTestT, href: "#/tests/" + lv } };
+    return null;
+  }
+  function isStarted() {
+    return !!(Store.get("started", false) || Store.get("placement", null) || Object.keys(state.progress).length || Object.keys(Store.get("known", {})).length || (ACC.on && ACC.user));
+  }
+  function startLevel(lv) { state.level = lv; Store.set("level", lv); Store.set("started", true); }
+
+  function pathHTML(lv) {
+    var s = L(), c = courseOf(lv), nx = nextStep(lv), doneN = 0, html = '<ol class="path">';
+    c.forEach(function (ls) {
+      var st = stepsOf(ls), all = st.every(function (x) { return x.done; }), cur = nx && nx.ls && nx.ls.t === ls.t;
+      if (all) doneN++;
+      html += '<li class="ls' + (all ? " done" : "") + (cur ? " cur" : "") + '"><div class="ls-dot">' + (all ? "✓" : ls.n) + '</div><div class="ls-body">' +
+        '<a class="ls-title" href="' + (cur ? nx.st.href : st[0].href) + '"><span class="icon">' + ls.t.icon + '</span><b>' + esc(tr(ls.t.title)) + '</b></a><div class="ls-steps">' +
+        st.map(function (x, xi) { return '<a class="stp' + (x.done ? " ok" : "") + (cur && xi === nx.j ? " now" : "") + '" href="' + x.href + '">' + (x.done ? "✓ " : "") + esc(x.label) + '</a>'; }).join("") + '</div></div></li>';
+    });
+    if ((RWA.tests || {})[lv]) {
+      var tb = Store.get("tests", {})[lv] || 0, td = tb >= TEST_PASS;
+      html += '<li class="ls test' + (td ? " done" : "") + (nx && nx.test ? " cur" : "") + '"><div class="ls-dot">' + (td ? "✓" : "★") + '</div><div class="ls-body">' +
+        '<a class="ls-title" href="#/tests/' + lv + '"><b>' + esc(s.crTestT) + '</b></a><div class="ls-steps"><a class="stp' + (td ? " ok" : nx && nx.test ? " now" : "") + '" href="#/tests/' + lv + '">' + (tb ? tb + "%" : lv) + '</a></div></div></li>';
+    }
+    return { html: html + "</ol>", done: doneN, total: c.length };
+  }
+
+  function contCard(lv) {
+    var s = L(), nx = nextStep(lv);
+    if (nx) {
+      var first = !nx.test && nx.ls.n === 1 && nx.j === 0;
+      return '<a class="cont-card" href="' + nx.st.href + '"><div class="cont-ic"><span class="icon">' + (nx.ls ? nx.ls.t.icon : "🏆") + '</span></div><div class="cont-t">' +
+        '<small>' + (first ? "" : esc(s.dbCont) + " · ") + lv + (nx.ls ? " · " + esc(s.dbLesson.replace("{n}", nx.ls.n)) : "") + '</small>' +
+        '<b>' + esc(nx.ls ? tr(nx.ls.t.title) : s.crTestT) + '</b><span>' + esc(s.dbNext) + ": " + esc(nx.st.label) + '</span></div>' +
+        '<span class="cont-go">' + esc(first ? s.dbStart : s.dbCont) + ' →</span></a>';
+    }
+    var nl = LEVELS[LEVELS.indexOf(lv) + 1];
+    return '<div class="cont-card fin">' + avState("cheer", "cont-av") + '<div class="cont-t"><b>' + esc(nl ? s.crDoneLv.replace("{lv}", nl) : s.crAllDone) + '</b></div>' +
+      (nl ? '<a class="cont-go" href="#/course/' + nl + '">' + esc(s.crGoNext.replace("{lv}", nl)) + ' →</a>' : "") + '</div>';
+  }
+  function misBox() {
+    var s = L(), n = errsAll().length;
+    return '<a class="mis-box' + (n ? " has" : "") + '" href="#/mistakes"><span class="mb-ic">' + ICON_SVG.note + '</span><div><b>' + esc(s.misTitle) + '</b><span>' + esc(n ? s.misBoxN.replace("{n}", n) : s.misBox0) + '</span></div></a>';
+  }
+  var ICON_SVG = {
+    book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 2a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3h13m0 2H6a1 1 0 0 0-1 1v11.17A3 3 0 0 1 6 16h13V4M6 18a1 1 0 0 0 0 2h13v-2H6Z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6m4 18H6V4h7v5h5v11M8 12h8v2H8v-2m0 4h5v2H8v-2Z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17a2 2 0 0 1-2-2c0-1.11.89-2 2-2a2 2 0 0 1 2 2 2 2 0 0 1-2 2m6 3V10H6v10h12m0-12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10c0-1.11.89-2 2-2h1V6a5 5 0 0 1 5-5 5 5 0 0 1 5 5v2h1m-6-5a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3Z"/></svg>'
+  };
+
+  function renderDashboard() {
+    var s = L(), lv = state.level, p = pathHTML(lv);
+    setTimeout(function () { injectSchool(); checkBadges(true); }, 0);
+    var fresh = !Object.keys(state.progress).length && !Object.keys(Store.get("seen", {})).length;
+    var hi = fresh ? s.dbFirst + (state.name ? ", " + state.name : "") : state.name ? s.dbHiName.replace("{n}", state.name) : s.dbHi;
+    var html = '<section class="hero dash-hero"><div class="dh-main"><div class="greet">' + esc(hi) + '!</div>' + contCard(lv) + '</div></section>' +
+      '<div class="home-extras">' + placementBanner() + '<div class="dash-row">' + goalBlock() + reviewBlock() + misBox() + '</div></div>' +
+      '<div class="level-head course-head"><div><h2>' + esc(s.crTitle.replace("{lv}", lv)) + '</h2><p>' + esc(s.crLessons.replace("{d}", p.done).replace("{n}", p.total)) + '</p></div>' +
+      '<a class="btn light small" href="#/practice/' + lv + '">' + esc(s.crAll.replace("{lv}", lv)) + ' →</a></div>' +
+      '<div class="lv-chips" aria-label="' + esc(s.crOther) + '">' + LEVELS.map(function (l) {
+        var c = pathHTML(l); return '<a class="lv-chip' + (l === lv ? " on" : "") + '" href="#/course/' + l + '"><b>' + l + '</b><i style="width:' + (c.total ? Math.round(c.done / c.total * 100) : 0) + '%"></i></a>';
+      }).join("") + '</div>' +
+      '<div class="bar course-bar"><i style="width:' + (p.total ? Math.round(p.done / p.total * 100) : 0) + '%"></i></div>' + p.html +
+      '<div class="dash-bottom">' + wotdBlock() + bookBlock() + '</div>';
+    h(html);
+  }
+
+  function renderLanding() {
+    var s = L(), T = s.lnT;
+    var nEx = topics.reduce(function (n, t) { return n + (t.isCards ? 0 : t.items.length); }, 0);
+    var nW = topics.reduce(function (n, t) { return n + (t.isCards ? t.items.length : 0); }, 0);
+    var tiles = [["📖", s.navTheory, T.theory, "#/theory"], ["✏️", s.navPractice, T.practice.replace("{n}", nEx), "#/practice"], ["🃏", s.navCards, T.cards.replace("{n}", nW), "#/cards"],
+      ["📚", s.navReading, T.reading.replace("{n}", texts.length), "#/reading"], ["🎧", s.navListen, T.listening.replace("{n}", listens.length), "#/listening"],
+      ["🎯", s.navTrainers, T.trainers, "#/trainers"], ["✉️", s.navSend, T.send, "#/send"], ["🎭", s.navCulture, T.culture, "#/culture"]];
+    var html = '<section class="land-hero"><div class="lh-text"><span class="lh-kicker">' + esc(s.lnKicker) + '</span><h1>' + esc(s.lnTitle) + '</h1><p>' + esc(s.lnSub) + '</p>' +
+      '<div class="lh-cta"><a class="btn coral big" href="#/placement">' + esc(s.lnFind) + ' <small>· ' + esc(s.lnFindT) + '</small></a><a class="btn white big" href="#/start/A1">' + esc(s.lnZero) + '</a></div>' +
+      '<div class="lh-know"><span>' + esc(s.lnKnow) + '</span>' + LEVELS.map(function (lv) { return '<a href="#/start/' + lv + '">' + lv + '</a>'; }).join("") + '</div></div>' +
+      '<div class="lh-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ mood: "happy" }) : "") + '</div></section>';
+    html += '<h2 class="section-title center-t">' + esc(s.lnHow) + '</h2><ol class="how">' + s.lnSteps.map(function (x, i) {
+      return '<li><span class="how-n">' + (i + 1) + '</span><b>' + esc(x[0]) + '</b><p>' + esc(x[1]) + '</p></li>';
+    }).join("") + '</ol>';
+    html += '<h2 class="section-title center-t">' + esc(s.lnInside) + '</h2><div class="inside">' + tiles.map(function (x) {
+      return '<a class="in-tile" href="' + x[3] + '"><span class="icon">' + x[0] + '</span><div><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></div></a>';
+    }).join("") + '</div>';
+    html += '<section class="about"><div class="ab-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ crop: "bust" }) : "") + '</div><div><h2>' + esc(s.lnAboutT) + '</h2><p>' + esc(s.lnAbout) + '</p>' +
+      (CFG.bookingUrl ? '<a class="btn light" href="' + esc(CFG.bookingUrl) + '" target="_blank" rel="noopener">' + esc(s.bookBtn) + ' ↗</a>' : "") + '</div></section>';
+    html += '<section class="land-end"><p>' + esc(s.lnBottom) + '</p><div class="btn-row center"><a class="btn coral big" href="#/placement">' + esc(s.lnFind) + '</a><a class="btn light big" href="#/start/A1">' + esc(s.lnZero) + '</a></div></section>';
+    h(html);
+  }
+
+  /* ---------- mistakes notebook ---------- */
+  function errsAll() { return Store.get("errs", []); }
+  function errAns(it) { return it.t === "order" ? it.s : it.t === "mc" ? it.o[0] : [].concat(it.a)[0]; }
+  function errQ(it) { return it.t === "order" ? (it.tr || it.s) : it.q; }
+  function errKey(it) { return String(errQ(it)) + "|" + String(errAns(it)); }
+  function errAdd(topic, it) {
+    if (!topic || topic.isCards || it.card || topic.id === "review") return;
+    var a = errsAll(), k = errKey(it), e = a.filter(function (x) { return x.k === k; })[0];
+    if (e) { e.n++; e.at = Date.now(); }
+    else { var copy = {}; ["t", "q", "o", "a", "s", "alts", "tr", "e", "en"].forEach(function (f) { if (it[f] != null) copy[f] = it[f]; }); a.push({ k: k, id: topic.id, it: copy, n: 1, at: Date.now() }); }
+    while (a.length > 300) a.shift();
+    Store.set("errs", a);
+  }
+  function errFixed(it) {
+    var a = errsAll(), k = errKey(it), b = a.filter(function (x) { return x.k !== k; });
+    if (b.length !== a.length) { Store.set("errs", b); return true; }
+    return false;
+  }
+  function startMistakes() {
+    var a = errsAll().filter(function (e) { return byId[e.id]; }).sort(function (x, y) { return y.n - x.n || x.at - y.at; }).slice(0, 20);
+    if (!a.length) return;
+    startRun({ title: L().misTitle, topicId: null, mode: "errs", questions: shuffle(a.map(function (e) { return { item: e.it, topic: byId[e.id] }; })) });
+  }
+  function renderMistakes() {
+    var s = L(), a = errsAll().filter(function (e) { return byId[e.id]; });
+    var html = '<section class="hero hero-small hero-mis"><div><h1>' + esc(s.misTitle) + '</h1><p>' + esc(s.misSub) + '</p></div>' +
+      (a.length ? '<button class="btn white" id="misGo">' + esc(s.misGo.replace("{n}", Math.min(20, a.length))) + ' →</button>' : "") + '</section>';
+    if (!a.length) {
+      html += '<div class="panel center">' + avState("happy", "res-av") + '<p class="muted">' + esc(s.misNone) + '</p><a class="btn" href="#/">' + esc(s.crCont) + ' →</a></div>';
+      return h(html);
+    }
+    var groups = [], gi = {};
+    a.slice().reverse().forEach(function (e) { if (!(e.id in gi)) { gi[e.id] = groups.length; groups.push({ t: byId[e.id], list: [] }); } groups[gi[e.id]].list.push(e); });
+    groups.forEach(function (g) {
+      html += '<div class="panel mis-grp"><div class="mis-h"><span class="icon">' + g.t.icon + '</span><div><b>' + esc(tr(g.t.title)) + '</b><small>' + g.t.level + '</small></div>' +
+        (RWA.theory[g.t.id] ? '<button class="btn light small" data-rule="' + g.t.id + '">' + esc(s.misRule) + '</button>' : "") + '</div><ul class="mis-list">' +
+        g.list.map(function (e) {
+          return '<li><div>' + withGap(errQ(e.it)) + ' <span class="good">→ ' + esc(errAns(e.it)) + '</span>' + (e.n > 1 ? ' <span class="tag">×' + e.n + '</span>' : "") + '</div>' +
+            '<button class="mis-x" data-del="' + esc(e.k) + '" aria-label="remove">×</button></li>';
+        }).join("") + '</ul></div>';
+    });
+    h(html);
+    document.getElementById("misGo").onclick = startMistakes;
+    app.querySelectorAll("[data-del]").forEach(function (b) { b.onclick = function () { Store.set("errs", errsAll().filter(function (x) { return x.k !== b.dataset.del; })); renderMistakes(); }; });
+  }
+  /* the rule opens over the exercise, so the run is not lost */
+  function showRule(t) {
+    var s = L(), bg = document.createElement("div");
+    bg.className = "modal-bg";
+    bg.innerHTML = '<div class="modal rule-modal"><div class="rm-head"><span class="icon">' + t.icon + '</span><h2>' + esc(tr(t.title)) + '</h2><button class="nav-close" data-x aria-label="close">×</button></div>' +
+      '<article class="th">' + '<div class="box short"><span>✨</span><div><b>' + esc(s.inShort) + ':</b> ' + esc(tr(t.tip)) + '</div></div>' + (RWA.theory[t.id] || "") + '</article>' +
+      '<div class="btn-row center"><button class="btn" data-x>' + esc(s.ruleClose) + '</button></div></div>';
+    document.body.appendChild(bg);
+    var close = function () { bg.remove(); document.removeEventListener("keydown", esc1); };
+    var esc1 = function (e) { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", esc1);
+    bg.querySelectorAll("[data-x]").forEach(function (b) { b.onclick = close; });
+    bg.addEventListener("click", function (e) { if (e.target === bg) close(); });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-rule]"); if (!b || !byId[b.dataset.rule]) return;
+    showRule(byId[b.dataset.rule]);
+  });
+
+  function renderPractice() {
     var s = L();
     var totalEx = topics.reduce(function (n, t) { return n + t.items.length; }, 0);
     var doneCount = topics.filter(function (t) { return best(t.id) >= 80; }).length;
-    var html = '<section class="hero"><div>' +
-      (state.name ? '<div class="greet">' + esc(s.greet) + ", " + esc(state.name) + '!</div>' : "") +
-      '<h1>' + esc(s.heroTitle) + '</h1><p>' + esc(s.heroSub) + '</p></div>' +
+    var nErr = errsAll().length;
+    var html = '<section class="hero hero-practice"><div>' +
+      '<h1>' + esc(s.navPractice) + '</h1><p>' + esc(s.heroSub) + '</p></div>' +
       '<div class="stats"><div class="stat"><b>' + topics.length + '</b><span>' + esc(s.topics) + '</span></div>' +
       '<div class="stat"><b>' + totalEx + '</b><span>' + esc(s.exercises) + '</span></div>' +
       '<div class="stat"><b>' + doneCount + '</b><span>' + esc(s.done) + '</span></div></div></section>';
@@ -2095,20 +2330,20 @@
 
     var lt = levelTopics(state.level);
     html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) +
-      '</p></div><div class="btn-row">' + (canBook() ? '<a class="btn ghost" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a>' : "") + '<button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div></div><div class="grid">';
+      '</p></div><div class="btn-row">' + (nErr ? '<a class="btn ghost" href="#/mistakes">' + esc(s.misTitle) + " · " + nErr + '</a>' : "") + (canBook() ? '<a class="btn ghost" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a>' : "") + '<button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div></div><div class="grid">';
     lt.forEach(function (t) {
       var b = best(t.id);
       var col = colorOf(t);
       html += '<a class="card' + (col ? " case-card c-" + col : "") + '" href="#/topic/' + t.id + '"><div class="icon">' + t.icon + '</div><h3>' + esc(tr(t.title)) + '</h3>' +
         '<div class="meta"><span class="tag">' + (t.isCards ? "🃏 " + t.items.length + " " + esc(s.cards) : "✏️ " + t.items.length + " " + esc(s.ex)) + '</span>' +
         (col ? '<span class="tag case-tag">🎨 ' + esc(s.caseBadge) + '</span>' : "") + '</div>' +
-        '<div class="bar"><i style="width:' + b + '%"></i></div><div class="best">' + (b ? esc(s.best) + ": " + b + "%" : esc(s.notYet)) + '</div></a>';
+        '<div class="bar"><i style="width:' + b + '%"></i></div>' + (b ? '<div class="best">' + esc(s.best) + ": " + b + "%" + '</div>' : "") + '</a>';
     });
     html += "</div>";
     h(html);
 
     app.querySelectorAll(".level-btn").forEach(function (b) {
-      b.onclick = function () { location.hash = "#/level/" + b.dataset.level; };
+      b.onclick = function () { location.hash = "#/practice/" + b.dataset.level; };
     });
     document.getElementById("mixedBtn").onclick = function () {
       var pool = [];
@@ -2121,7 +2356,7 @@
   function renderTopic(t) {
     var s = L(), b = best(t.id);
     var col = colorOf(t), cs = isCaseSec(t);
-    var html = '<a class="back" href="' + (cs ? "#/cases" : "#/level/" + t.level) + '">← ' + esc(cs ? s.allCases : s.back) + '</a><div class="panel' + (col ? " case-frame c-" + col : "") + '">' +
+    var html = '<a class="back" href="' + (cs ? "#/cases" : "#/practice/" + t.level) + '">← ' + esc(cs ? s.allCases : s.back) + '</a><div class="panel' + (col ? " case-frame c-" + col : "") + '">' +
       '<div class="topic-head"><div class="icon">' + t.icon + '</div><div><span class="tag">' + (cs ? "🎨 " + esc(s.navCases) : t.level) + '</span><h1>' + esc(tr(t.title)) + '</h1></div></div>' +
       '<div class="tip"><b>💡 ' + esc(s.tip) + ':</b> ' + esc(tr(t.tip)) + '</div>' +
       '<p class="muted">' + t.items.length + " " + esc(t.isCards ? s.cards : s.ex) + (b ? " · " + esc(s.best) + ": " + b + "%" : "") + '</p>';
@@ -2169,7 +2404,7 @@
   }
 
   function renderTheory(t) {
-    var s = L();
+    var s = L(); markSeen(t.id);
     var col = colorOf(t), cs = isCaseSec(t);
     var html = '<a class="back" href="' + (cs ? "#/cases" : "#/theory/level/" + t.level) + '">← ' + esc(cs ? s.allCases : s.allTheory) + '</a><article class="panel th' + (col ? " case-frame c-" + col : "") + '">' +
       '<div class="topic-head"><div class="icon">' + t.icon + '</div><div><span class="tag">' + (cs ? "🎨 " + esc(s.navCases) : t.level) + '</span><h1>' + esc(tr(t.title)) + '</h1></div></div>' +
@@ -2226,7 +2461,7 @@
   function startRun(cfg) {
     setBuddy(false);
     state.run = {
-      title: cfg.title, topicId: cfg.topicId, setN: cfg.setN,
+      title: cfg.title, topicId: cfg.topicId, setN: cfg.setN, mode: cfg.mode,
       qs: cfg.questions.map(function (q) {
         var it = q.item, prep = { item: it, topic: q.topic };
         if (it.t === "mc") prep.opts = shuffle(it.o);
@@ -2405,12 +2640,17 @@
     var r = state.run, s = L(), it = r.qs[r.i].item;
     r.answered = true; award(ok);
     if (ok) r.score++; else r.mistakes.push({ q: it.t === "order" ? (it.tr || it.s) : it.q, correct: correct, given: given });
+    var qt = r.qs[r.i].topic, fixedNow = false;
+    if (ok) fixedNow = errFixed(it); else errAdd(qt, it);
+    var ruleT = !ok && qt && !qt.isCards && RWA.theory[qt.id] ? qt : null;
     var last = r.i === r.qs.length - 1;
     var fb = document.getElementById("fb");
     fb.innerHTML = '<div class="feedback ' + (ok ? "ok" : "bad") + '"><b>' + esc(ok ? pick(s.right) : s.wrong) + '</b>' +
       (ok ? "" : '<span>' + esc(s.answerIs) + " <b>" + esc(correct) + '</b></span>') +
       (it.e ? '<span class="expl">' + esc(it.e) + '</span>' : "") +
       (it.en && it.t !== "order" ? '<span class="trans">🇬🇧 <i>' + esc(it.en) + '</i></span>' : "") +
+      (fixedNow && r.mode === "errs" ? '<span class="fixed-note">✓ ' + esc(s.misFixedNote) + '</span>' : "") +
+      (ruleT ? '<button type="button" class="rule-link" data-rule="' + ruleT.id + '">' + ICON_SVG.book + esc(s.ruleBtn) + '</button>' : "") +
       '<button class="btn" id="nextBtn">' + esc(last ? s.finish : s.next) + ' →</button></div>';
     Buddy.say(pick(ok ? s.buddyGood : s.buddyBad), ok, 2600);
     var nb = document.getElementById("nextBtn");
@@ -2428,7 +2668,8 @@
     Buddy.say(justDone ? s.comeBack : s.buddyDone, true, 5000);
     var html = '<div class="panel result"><div class="res-top">' + avState(moodFor(pct), "res-av") + '<div class="ring" style="background:conic-gradient(' + (pct >= 90 ? "var(--coral)" : "var(--blue-600)") + ' ' + pct + '%, var(--blue-100) 0)"><div>' + pct + '%</div></div></div>' +
       '<h2>' + esc(title) + (state.name ? ", " + esc(state.name) : "") + '!</h2><p>' + esc(s.resultText.replace("{s}", r.score).replace("{t}", r.qs.length)) + '</p>' +
-      '<div class="btn-row"><button class="btn" id="againBtn">↻ ' + esc(s.again) + '</button><button class="btn light" id="backBtn">' + esc(s.toTopics) + '</button></div>';
+      '<div class="btn-row">' + (r.topicId && !isCaseSec(byId[r.topicId]) && pct >= 60 ? '<a class="btn coral" href="#/next">' + esc(s.crCont) + ' →</a>' : "") +
+      '<button class="btn' + (r.topicId && pct >= 60 ? " light" : "") + '" id="againBtn">↻ ' + esc(s.again) + '</button><button class="btn light" id="backBtn">' + esc(s.toTopics) + '</button></div>';
     if (r.mistakes.length) {
       html += '<div class="mistakes"><h3>' + esc(s.mistakesTitle) + '</h3><ul>' + r.mistakes.map(function (m) {
         return '<li>' + withGap(m.q) + ' → <span class="good">' + esc(m.correct) + '</span></li>';
@@ -2438,11 +2679,12 @@
     h(html);
     var saved = r;
     document.getElementById("againBtn").onclick = function () {
+      if (saved.mode === "errs") return startMistakes();
       startRun({ title: saved.title, topicId: saved.topicId, setN: saved.setN, questions: shuffle(saved.qs).map(function (q) { return { item: q.item, topic: q.topic }; }) });
     };
     document.getElementById("backBtn").onclick = function () {
       var id = saved.topicId; state.run = null;
-      if (id) location.hash = isCaseSec(byId[id]) ? "#/cases" : byId[id].isCards ? "#/cards/" + id : "#/level/" + byId[id].level; else route();
+      if (id) location.hash = isCaseSec(byId[id]) ? "#/cases" : byId[id].isCards ? "#/cards/" + id : "#/practice/" + byId[id].level; else route();
     };
   }
 
@@ -2651,7 +2893,7 @@
   }
   function lockedCard(icon, title, sub, idx, st) {
     var s = L(), note = idx === st.open ? (st.next ? s.lockWait.replace("{t}", waitWord(st.next - Date.now())) : s.lockPrev) : s.lockLater;
-    return '<div class="card locked"><div class="icon">🔒</div><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub-en">' + esc(sub) + '</div>' : "") +
+    return '<div class="card locked"><div class="icon">' + icon + '</div><span class="lk-badge">' + ICON_SVG.lock + '</span><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub-en">' + esc(sub) + '</div>' : "") +
       '<div class="best">⏳ ' + esc(note) + '</div></div>';
   }
   function renderLocked(back) {
@@ -3254,7 +3496,7 @@
     box.querySelector(".buddy-av").onclick = function () { bubble.classList.contains("show") && text.textContent.indexOf("💡") === 0 ? hide() : tip(); };
     box.querySelector(".buddy-x").onclick = hide;
     setInterval(function () { if (Math.random() < 0.5) wink(); }, 7000);
-    setInterval(function () { if (!state.run && !bubble.classList.contains("show") && !document.querySelector(".modal-bg")) tip(); }, 75000);
+    setInterval(function () { if (!state.run && window.innerWidth > 600 && !bubble.classList.contains("show") && !document.querySelector(".modal-bg")) tip(); }, 75000);
     return { say: say, tip: tip, wink: wink, hide: hide };
   })();
 
@@ -3275,7 +3517,6 @@
     route();
   } else {
     route();
-    if (!Store.get("asked", false)) showNameModal();
-    else setTimeout(function () { Buddy.say(state.name ? L().buddyHiName.replace("{n}", state.name) : L().buddyHi, true, 6000); }, 1200);
+    if (Store.get("asked", false)) setTimeout(function () { Buddy.say(state.name ? L().buddyHiName.replace("{n}", state.name) : L().buddyHi, true, 6000); }, 1200);
   }
 })();

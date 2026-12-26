@@ -7,6 +7,6 @@
 window.RWA_CONFIG = {
   supabaseUrl: "https://nogtveknzltedlznoncm.supabase.co",
   supabaseKey: "sb_publishable_YBn0viDTzrs8d08tUSadcg_3_2mZB0T",
-  requireLogin: true,   /* true = only logged-in students can open the site */
+  requireLogin: false,  /* false = anyone can open the site (progress stays on their device until they sign in); true = only logged-in students */
   bookingUrl: ""        /* link for "Book a lesson with Amina" (e.g. your Preply profile). Empty = the button is hidden. */
 };
