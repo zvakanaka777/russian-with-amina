@@ -2191,7 +2191,7 @@
         '<div class="bar"><i style="width:' + b + '%"></i></div><div class="btn-row"><a class="btn small" href="#/theory/' + t.id + '">📖 ' + esc(s.theoryBtn) + '</a>' +
         '<a class="btn light small" href="#/topic/' + t.id + '">✏️ ' + esc(s.practiceBtn) + (b ? " · " + b + "%" : "") + '</a></div></div>';
     }
-    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p>' + (canBook() ? '<a class="btn light small" href="#/book/CASES">📥 ' + esc(s.lvlBookBtn) + '</a>' : "") +
+    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p>' +
       '<div class="rainbow"><span class="nom">кто? что?</span><span class="gen">кого? чего?</span><span class="dat">кому? чему?</span><span class="acc">кого? что?</span><span class="ins">кем? чем?</span><span class="pre">о ком? о чём?</span></div></div></section>';
     html += '<h2 class="section-title">⭐ ' + esc(s.casesStart) + '</h2><div class="case-grid one">' + big(byId["case-overview"]) + '</div>';
     html += '<h2 class="section-title">' + esc(s.casesSix) + '</h2><div class="case-grid">';
