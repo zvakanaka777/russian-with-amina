@@ -230,6 +230,11 @@
 
   var app = document.getElementById("app");
   var topics = RWA.topics.slice();
+  /* English translations of exercise sentences (data/translations-*.js), shown after the answer */
+  topics.forEach(function (t) {
+    var tr = (RWA.TRANS || {})[t.id]; if (!tr) return;
+    t.items.forEach(function (it, i) { if (tr[i] && !it.en) it.en = tr[i]; });
+  });
   var ORDER = RWA.order || [];
   function rank(t) { var k = ORDER.indexOf(t.id); return k < 0 ? 9999 + RWA.topics.indexOf(t) : k; }
   topics.sort(function (a, b) { return rank(a) - rank(b); });
@@ -656,7 +661,9 @@
     body.querySelectorAll("[data-delst]").forEach(function (b) {
       b.onclick = function () {
         var name = b.dataset.name, typed = prompt(s.tpDeleteConfirm.replace("{n}", name));
-        if (typed == null || typed.trim() !== name) return;
+        if (typed == null) return;
+        var nn = function (x) { return String(x).toLowerCase().replace(/\s+/g, " ").trim(); };
+        if (nn(typed) !== nn(name)) return alert(state.lang === "ru" ? "Имя введено не так, как в аккаунте. Аккаунт НЕ удалён." : "The name doesn't match. The account was NOT deleted.");
         ACC.sb.rpc("teacher_delete_student", { p_student: b.dataset.delst }).then(function (r) { if (r.error) alert(authError(r.error)); redo(); });
       };
     });
@@ -1380,11 +1387,14 @@
   })();
 
   /* ---------- routing ---------- */
+  /* the avatar in the corner shows only on the main/menu pages, not inside exercises, theory or texts */
+  function setBuddy(on) { document.body.classList.toggle("no-buddy", !on); }
   function route() {
     state.run = null;
     renderHeader();
     var hash = location.hash.replace(/^#\/?/, "");
     var parts = hash.split("/");
+    setBuddy(!parts[1] || parts[1] === "level");
     if (ACC.on) {
       if (!ACC.sb) return h('<div class="panel center"><h2>⚠️</h2><p>' + esc(L().eNet) + '</p></div>');
       if (!ACC.ready) return h('<div class="panel center muted">' + esc(L().aLoading) + '</div>');
@@ -1594,6 +1604,7 @@
 
   /* ---------- quiz run ---------- */
   function startRun(cfg) {
+    setBuddy(false);
     state.run = {
       title: cfg.title, topicId: cfg.topicId, setN: cfg.setN,
       qs: cfg.questions.map(function (q) {
@@ -1779,6 +1790,7 @@
     fb.innerHTML = '<div class="feedback ' + (ok ? "ok" : "bad") + '"><b>' + esc(ok ? pick(s.right) : s.wrong) + '</b>' +
       (ok ? "" : '<span>' + esc(s.answerIs) + " <b>" + esc(correct) + '</b></span>') +
       (it.e ? '<span class="expl">' + esc(it.e) + '</span>' : "") +
+      (it.en && it.t !== "order" ? '<span class="trans">🇬🇧 <i>' + esc(it.en) + '</i></span>' : "") +
       '<button class="btn" id="nextBtn">' + esc(last ? s.finish : s.next) + ' →</button></div>';
     Buddy.say(pick(ok ? s.buddyGood : s.buddyBad), ok, 2600);
     var nb = document.getElementById("nextBtn");

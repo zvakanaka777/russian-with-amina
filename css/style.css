@@ -804,3 +804,6 @@ body.kb-open .buddy { display: none; }
 .mix-set small { color: var(--muted); font-weight: 600; margin-left: 2px; }
 .mix-set:hover, .mix-n:hover { border-color: var(--blue-300); }
 .mix-set.on, .mix-n.on { border-color: var(--blue-500); background: var(--blue-50); color: var(--blue-700); }
+body.no-buddy .buddy { display: none; }
+.feedback .trans { display: block; margin-top: 6px; color: var(--blue-900); font-size: .97rem; }
+.feedback .trans i { font-style: normal; }

@@ -237,14 +237,39 @@
   var VERB_RULE = { t1: "Type 1 verb: -ю, -ешь, -ет, -ем, -ете, -ют", t2: "Type 2 verb: -ю/-у, -ишь, -ит, -им, -ите, -ят/-ат",
     t2l: "Type 2 verb with an extra -л- only in the я-form", t2z: "Type 2 verb; the consonant changes (д → ж) only in the я-form", irr: "irregular verb" };
   var SUBJ = [["я", 0, "m"], ["ты", 1, "m"], ["он", 2, "m"], ["она", 2, "f"], ["Антон", 2, "m"], ["Анна", 2, "f"], ["мы", 3, "p"], ["вы", 4, "p"], ["они", 5, "p"], ["дети", 5, "p"]];
+  /* English for the translation shown after the answer: [base, he/she form, past] — complement included */
+  var VEN = {
+    "читать": ["read a book", "reads a book", "read a book"], "знать": ["know the answer", "knows the answer", "knew the answer"],
+    "работать": ["work in an office", "works in an office", "worked in an office"], "понимать": ["understand Russian", "understands Russian", "understood Russian"],
+    "слушать": ["listen to music", "listens to music", "listened to music"], "делать": ["do homework", "does homework", "did homework"],
+    "гулять": ["go for a walk in the park", "goes for a walk in the park", "went for a walk in the park"], "играть": ["play football", "plays football", "played football"],
+    "отдыхать": ["rest at home", "rests at home", "rested at home"], "говорить": ["speak Russian", "speaks Russian", "spoke Russian"],
+    "смотреть": ["watch a film", "watches a film", "watched a film"], "звонить": ["call mum", "calls mum", "called mum"],
+    "любить": ["love music", "loves music", "loved music"], "готовить": ["cook dinner", "cooks dinner", "cooked dinner"],
+    "видеть": ["see the sea", "sees the sea", "saw the sea"], "ходить": ["go to school", "goes to school", "went to school"],
+    "учить": ["learn new words", "learns new words", "learned new words"], "жить": ["live in Moscow", "lives in Moscow", "lived in Moscow"],
+    "писать": ["write a letter", "writes a letter", "wrote a letter"], "пить": ["drink tea", "drinks tea", "drank tea"],
+    "хотеть": ["want to sleep", "wants to sleep", "wanted to sleep"], "мочь": ["can help", "can help", "could help"],
+    "идти": ["am walking home", "is walking home", "was walking home"], "ехать": ["am driving to work", "is driving to work", "was driving to work"],
+    "есть": ["eat soup", "eats soup", "ate soup"]
+  };
+  var SUBJ_EN = { "я": "I", "ты": "you", "он": "he", "она": "she", "Антон": "Anton", "Анна": "Anna", "мы": "we", "вы": "you", "они": "they", "дети": "the children", "я (Иван)": "I (Ivan)", "я (Маша)": "I (Masha)" };
+  function enPresent(subj, inf) {
+    var e = VEN[inf]; if (!e) return "";
+    var s = SUBJ_EN[subj] || subj, third = /^(он|она|Антон|Анна)$/.test(subj), v = third ? e[1] : e[0];
+    if (inf === "идти" || inf === "ехать") v = subj === "я" ? e[0] : third ? e[1] : e[0].replace(/^am /, "are ");
+    return s.charAt(0).toUpperCase() + s.slice(1) + " " + v + ".";
+  }
   function presentItem(r, list) {
     var v = r.pick(list || VERBS), s = r.pick(SUBJ), form = v.pres[s[1]];
-    return I(cap(s[0]) + " ___ (" + v.inf + ") " + v.compl + ".", form, VERB_RULE[v.type] + ": " + s[0] + " → " + form + (v.type === "irr" ? " (" + v.pres.join(", ") + ")" : "") + ".");
+    return withEn(enPresent(s[0], v.inf), I(cap(s[0]) + " ___ (" + v.inf + ") " + v.compl + ".", form, VERB_RULE[v.type] + ": " + s[0] + " → " + form + (v.type === "irr" ? " (" + v.pres.join(", ") + ")" : "") + "."));
   }
+  function withEn(en, it) { if (en) it.en = en; return it; }
   var PSUBJ = [["Антон", 0, "a man → -л"], ["он", 0, "he → -л"], ["Анна", 1, "a woman → -ла"], ["она", 1, "she → -ла"], ["мы", 3, "plural → -ли"], ["они", 3, "plural → -ли"], ["вы", 3, "вы is always plural → -ли"], ["я (Иван)", 0, "a man speaking → -л"], ["я (Маша)", 1, "a woman speaking → -ла"]];
   function pastItem(r) {
     var v = r.pick(VERBS), s = r.pick(PSUBJ), form = v.past[s[1]];
-    return I("Вчера " + s[0] + " ___ (" + v.inf + ") " + v.compl + ".", form, "Past tense: " + s[2] + ". " + v.inf + " → " + form + (v.type === "irr" ? " (irregular: " + v.past.join(", ") + ")" : "") + ".");
+    return withEn(VEN[v.inf] ? "Yesterday " + (SUBJ_EN[s[0]] || s[0]) + " " + VEN[v.inf][2] + "." : "",
+      I("Вчера " + s[0] + " ___ (" + v.inf + ") " + v.compl + ".", form, "Past tense: " + s[2] + ". " + v.inf + " → " + form + (v.type === "irr" ? " (irregular: " + v.past.join(", ") + ")" : "") + "."));
   }
   var PERF = [
     ["читать", "прочитать", "прочитаю прочитаешь прочитает прочитаем прочитаете прочитают", "книгу"], ["делать", "сделать", "сделаю сделаешь сделает сделаем сделаете сделают", "задание"],
@@ -253,10 +278,12 @@
     ["говорить", "сказать", "скажу скажешь скажет скажем скажете скажут", "правду"], ["готовить", "приготовить", "приготовлю приготовишь приготовит приготовим приготовите приготовят", "ужин"]
   ];
   var BUDU = ["буду", "будешь", "будет", "будем", "будете", "будут"];
+  var PERF_EN = { "читать": ["read the book", "reading"], "делать": ["do the task", "working on it"], "писать": ["write the letter", "writing"], "смотреть": ["watch the film", "watching films"],
+    "звонить": ["call mum", "making calls"], "покупать": ["buy bread", "shopping"], "говорить": ["tell the truth", "talking"], "готовить": ["cook dinner", "cooking"] };
   function futureItem(r) {
-    var p = r.pick(PERF), s = r.pick(SUBJ);
-    if (r() < 0.5) return I("Завтра " + s[0] + " ___ (" + p[1] + ", perfective) " + p[3] + ".", p[2].split(" ")[s[1]], "Perfective future = conjugate the perfective verb: " + p[1] + " → " + p[2].split(" ")[s[1]] + ". Never «буду» + perfective.");
-    return I("Завтра " + s[0] + " ___ (" + p[0] + ", imperfective) весь день.", BUDU[s[1]] + " " + p[0], "Imperfective future = быть + infinitive: " + BUDU[s[1]] + " " + p[0] + ".");
+    var p = r.pick(PERF), s = r.pick(SUBJ), se = SUBJ_EN[s[0]] || s[0], pe = PERF_EN[p[0]];
+    if (r() < 0.5) return withEn("Tomorrow " + se + " will " + pe[0] + ".", I("Завтра " + s[0] + " ___ (" + p[1] + ", perfective) " + p[3] + ".", p[2].split(" ")[s[1]], "Perfective future = conjugate the perfective verb: " + p[1] + " → " + p[2].split(" ")[s[1]] + ". Never «буду» + perfective."));
+    return withEn("Tomorrow " + se + " will be " + pe[1] + " all day.", I("Завтра " + s[0] + " ___ (" + p[0] + ", imperfective) весь день.", BUDU[s[1]] + " " + p[0], "Imperfective future = быть + infinitive: " + BUDU[s[1]] + " " + p[0] + "."));
   }
   var IMPER = [
     ["читать", "читай", "vowel stem (чита-ют) → -й"], ["слушать", "слушай", "vowel stem → -й"], ["делать", "делай", "vowel stem → -й"], ["гулять", "гуляй", "vowel stem → -й"],
