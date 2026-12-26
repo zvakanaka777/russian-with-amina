@@ -299,6 +299,8 @@
     else if (pp[0] === "listening") sec = "listening";
     else if (pp[0] === "tests") sec = "tests";
     else if (pp[0] === "trainers") sec = "trainers";
+    else if (pp[0] === "send") sec = "send";
+    else if (pp[0] === "culture") sec = "culture";
     document.querySelectorAll(".mainnav a").forEach(function (a) { a.classList.toggle("on", a.dataset.nav === sec); });
   }
   document.querySelectorAll(".lang button").forEach(function (b) {
@@ -471,10 +473,12 @@
       ACC.sb.from("assignments").select("*").order("created_at", { ascending: false }).limit(60),
       ACC.sb.from("announcements").select("*").order("created_at", { ascending: false }).limit(20),
       ACC.sb.from("feedback").select("*").order("created_at", { ascending: false }).limit(100),
-      ACC.sb.from("groups").select("*").order("name")
+      ACC.sb.from("groups").select("*").order("name"),
+      ACC.sb.from("submissions").select("id").eq("student_id", ACC.user.id).not("reply", "is", null).eq("seen", false)
     ];
     return Promise.all(q).then(function (r) {
       SCHOOL.hw = r[0].data || []; SCHOOL.ann = r[1].data || []; SCHOOL.fb = r[2].data || []; SCHOOL.groups = r[3].data || [];
+      SCHOOL.subNew = (r[4] && r[4].data || []).length;
     }, function () {});
   }
   function isAssigned(id) {
@@ -520,6 +524,7 @@
       html += '<div class="ann">📢 <span>' + esc(a.body) + '</span><small>' + esc(fmtDate(a.created_at)) + '</small></div>';
     });
     var unseen = SCHOOL.fb.filter(function (f) { return !f.seen; }).length;
+    if (SCHOOL.subNew) html += '<a class="ann fb-btn" href="#/send">✉️ <span>' + esc(s.sendNewReply) + '</span><b class="dot"></b></a>';
     if (SCHOOL.fb.length) html += '<button class="ann fb-btn" id="fbOpen">💬 <span>' + esc(unseen ? s.fbNew.replace("{n}", unseen) : s.fbAll) + '</span>' + (unseen ? '<b class="dot"></b>' : "") + '</button>';
     var hws = SCHOOL.hw.filter(function (a) {
       var done = a.items.every(function (i) { return itemDone(i, D); });
@@ -588,7 +593,7 @@
     var s = L();
     if (!ACC.on || !isTeacher()) return h('<div class="panel center"><h2>🔒 ' + esc(s.tpOnlyTeacher) + '</h2><a class="btn" href="#/">' + esc(s.toTopics) + '</a></div>');
     tab = tab || "students";
-    var tabs = [["students", "🎓 " + s.tpStudents], ["groups", "👥 " + s.tpGroups], ["homework", "📝 " + s.hwTitle], ["news", "📢 " + s.tpNews], ["backup", "💾 " + s.tpBackup]];
+    var tabs = [["students", "🎓 " + s.tpStudents], ["groups", "👥 " + s.tpGroups], ["homework", "📝 " + s.hwTitle], ["works", "✉️ " + s.tpWorks], ["news", "📢 " + s.tpNews], ["backup", "💾 " + s.tpBackup]];
     var on = Store.get("teacher", false);
     h('<section class="hero hero-small hero-tests"><div><h1>👩‍🏫 ' + esc(s.tpTitle) + '</h1><p>' + esc(ACC.user.email) + '</p></div>' +
       '<button class="btn small ' + (on ? "" : "light") + '" id="tpUnlock">' + (on ? "🔓 " + esc(s.tpUnlockOn) : "🔒 " + esc(s.tpUnlock)) + '</button></section>' +
@@ -606,7 +611,7 @@
       SCHOOL.groups = T.groups;
       body.className = "panel";
       var redo = function () { renderTeacherPanel(tab); };
-      ({ students: tpStudents, groups: tpGroups, homework: tpHomework, news: tpNews, backup: tpBackup })[tab](body, T, redo);
+      ({ students: tpStudents, groups: tpGroups, homework: tpHomework, works: tpWorks, news: tpNews, backup: tpBackup })[tab](body, T, redo);
     }, function (e) { var b = document.getElementById("tpBody"); if (b) b.textContent = authError(e); });
   }
 
@@ -803,7 +808,8 @@
   function award(ok, pts) {
     var act = Store.get("activity", {}), k = dayKey(), isNewDay = !act[k];
     act[k] = (act[k] || 0) + 1; Store.set("activity", act);
-    Store.set("xp", xp() + (pts != null ? pts : ok ? 10 : 2));
+    var gained = pts != null ? pts : ok ? 10 : 2;
+    Store.set("xp", xp() + gained); addXpDay(gained);
     renderStatsChip();
     if (isNewDay && streakOf(act) > 1) setTimeout(function () { Buddy.say("🔥 " + L().streakUp.replace("{n}", streakOf(act)), true, 4000); }, 600);
     clearTimeout(award.t); award.t = setTimeout(checkBadges, 900);
@@ -894,7 +900,7 @@
       return '<tr><th>' + lv + '</th><td><div class="mini-bar"><i style="width:' + levelPct(lv) + '%"></i></div><small>' + levelPct(lv) + '%</small></td>' + cell(rd, rt.length) + cell(ld, lt.length) + cell(wk, wt) +
         '<td>' + (tb != null ? '<span class="tag' + (tb >= 66 ? " ok" : "") + '">' + tb + '%</span>' : "—") + '</td></tr>';
     }).join("");
-    h('<section class="hero hero-small hero-me"><div><h1>📈 ' + esc(s.meTitle) + '</h1><p>' + esc(state.name || "") + '</p></div></section>' +
+    h('<section class="hero hero-small hero-me"><div><h1>📈 ' + esc(s.meTitle) + '</h1><p>' + esc(state.name || "") + '</p></div></section>' + bookBlock() +
       '<div class="me-stats"><div class="me-stat"><b>🔥 ' + streakOf(act) + '</b><span>' + esc(s.streak) + '</span></div><div class="me-stat"><b>🏔️ ' + c.best + '</b><span>' + esc(s.bestStreak) + '</span></div>' +
       '<div class="me-stat"><b>⭐ ' + c.xp + '</b><span>XP</span></div><div class="me-stat"><b>✍️ ' + c.answers + '</b><span>' + esc(s.answersTotal) + '</span></div>' +
       '<div class="me-stat"><b>🃏 ' + c.words + '</b><span>' + esc(s.tpWords) + '</span></div><div class="me-stat"><b>🏅 ' + Object.keys(have).length + " / " + BADGES.length + '</b><span>' + esc(s.badges) + '</span></div></div>' +
@@ -903,7 +909,9 @@
       '<div class="panel"><h2>🏅 ' + esc(s.badges) + '</h2><div class="badges">' + BADGES.map(function (b) {
         var got = have[b[0]];
         return '<div class="badge' + (got ? " got" : "") + '"><div class="b-ic">' + b[1] + '</div><b>' + esc(state.lang === "ru" ? b[3] : b[2]) + '</b><small>' + esc(got ? fmtDate(got) : (state.lang === "ru" ? b[5] : b[4])) + '</small></div>';
-      }).join("") + '</div></div>');
+      }).join("") + '</div></div>' +
+      goalPicker() + '<div class="panel"><h2>🧭 ' + esc(s.plTitle) + '</h2><p class="muted">' + (Store.get("placement", null) ? esc(s.plLast) + ": <b>" + Store.get("placement").level + "</b> · " + esc(fmtDate(Store.get("placement").at)) : esc(s.plBanner)) + '</p><a class="btn light" href="#/placement">▶ ' + esc(s.plStart) + '</a></div>');
+    app.querySelectorAll("[data-goal]").forEach(function (b) { b.onclick = function () { Store.set("goal", +b.dataset.goal); renderMe(); }; });
   }
 
   /* ---------- TRAINERS: dictation, speaking, find the mistake, stress, pairs, tables, dialogues ---------- */
@@ -945,7 +953,8 @@
   var TR = RWA.trainers || {};
   var TR_KINDS = [
     ["dictation", "✍️", "trDict", "trDictD"], ["speaking", "🎤", "trSpeak", "trSpeakD"], ["mistake", "🔍", "trMist", "trMistD"],
-    ["stress", "🎵", "trStress", "trStressD"], ["pairs", "🧩", "trPairs", "trPairsD"], ["tables", "📋", "trTables", "trTablesD"], ["dialogues", "💬", "trDial", "trDialD"]
+    ["stress", "🎵", "trStress", "trStressD"], ["pairs", "🧩", "trPairs", "trPairsD"], ["tables", "📋", "trTables", "trTablesD"], ["dialogues", "💬", "trDial", "trDialD"],
+    ["twisters", "👅", "twTitle", "twSub"], ["crossword", "🔠", "cwTitle", "cwSub"]
   ];
   var CASE_RU = ["Именительный (кто? что?)", "Родительный (кого? чего?)", "Дательный (кому? чему?)", "Винительный (кого? что?)", "Творительный (кем? чем?)", "Предложный (о ком? о чём?)"];
   var PRON = ["я", "ты", "он / она", "мы", "вы", "они"], PAST_P = ["он", "она", "оно", "они"];
@@ -1052,13 +1061,13 @@
   }
   function drawSpeaking() {
     var s = L(), it = TRS.items[TRS.i], rec = null, answered = false;
-    h(trHead("speaking") + '<div class="panel tr-box">' + trProgress() +
+    h(trHead(TRS.kind) + '<div class="panel tr-box">' + trProgress() +
       '<p class="muted">' + esc(s.trSay) + '</p><div class="tr-sentence">' + esc(it[0]) + ' ' + sayBtn(it[0]) + '</div><p class="muted tr-en"><i>' + esc(it[1]) + '</i></p>' +
       (SR ? '<div class="btn-row center"><button class="btn mic" id="sMic">' + esc(s.trMic) + '</button></div>'
           : '<div class="feedback">' + esc(s.trNoMic) + '</div><div class="btn-row center"><button class="btn" id="sSelfOk">' + esc(s.trSelfOk) + '</button><button class="btn light" id="sSelfBad">' + esc(s.trSelfBad) + '</button></div>') +
       '<div id="sRes"></div><div class="btn-row"><button class="btn" id="sNext" style="display:none">' + esc(TRS.i + 1 < TRS.items.length ? s.trNext + " →" : s.trDone) + '</button></div></div>');
     var nextBtn = document.getElementById("sNext");
-    nextBtn.onclick = function () { if (rec) try { rec.abort(); } catch (e) {} TRS.i++; if (TRS.i < TRS.items.length) drawSpeaking(); else trFinish("speaking", TRS.ok, TRS.items.length); };
+    nextBtn.onclick = function () { if (rec) try { rec.abort(); } catch (e) {} TRS.i++; if (TRS.i < TRS.items.length) drawSpeaking(); else trFinish(TRS.kind, TRS.ok, TRS.items.length); };
     function done(ok) { if (answered) return; answered = true; if (ok) TRS.ok++; award(ok); nextBtn.style.display = ""; }
     if (!SR) {
       document.getElementById("sSelfOk").onclick = function () { done(true); nextBtn.click(); };
@@ -1309,6 +1318,8 @@
     if (parts[1] === "pairs") return startPairs();
     if (parts[1] === "tables") return startTables("nouns");
     if (parts[1] === "dialogues") return renderDialoguesHome();
+    if (parts[1] === "twisters") return startTwisters();
+    if (parts[1] === "crossword") return startCrossword();
     if (parts[1] === "dialogue") {
       var d = (TR.DIALOGUES || []).filter(function (x) { return x.id === parts[2]; })[0];
       if (d) { state.level = d.level; return startDialogue(d); }
@@ -1386,6 +1397,519 @@
     window.addEventListener("resize", fitTop); window.addEventListener("load", fitTop); setTimeout(fitTop, 0);
   })();
 
+  /* ======================================================================
+     NEW: spaced review, daily goal, placement test, work for the teacher,
+     tongue twisters, crosswords, culture, printing, booking a lesson
+     ====================================================================== */
+  Object.assign(STR.en, {
+    navSend: "Write & Speak", navCulture: "Culture",
+    revTitle: "Review today", revSub: "Words you know come back after 1, 3, 7, 21 and 60 days, so they stay in your memory.",
+    revDue: "{n} words to review today", revNone: "Nothing to review today ✓", revNext: "Next review: {d}", revStart: "Review now",
+    goalTitle: "Today's goal", goalSet: "Daily goal", goalDone: "🎯 Goal reached! Great work today.", goalXp: "XP today",
+    plTitle: "Find your level", plSub: "About 5 minutes: questions get harder until you find your level. No pressure — just answer what you know.",
+    plStart: "Start the test", plBanner: "Not sure which level to start with? Take a 5-minute placement test.", plResult: "Your level", plGoLevel: "Start level {lv}",
+    plStartA1: "Start from the beginning — A1", plQ: "Question", plDontKnow: "I don't know", plRetake: "Take it again", plLast: "Last result",
+    plExplain: "You answered at least 4 of 6 questions correctly at every level up to {lv}.",
+    sendTitle: "Write & Speak", sendSub: "Write a text or record your voice — your teacher will read or listen and reply.",
+    sendWrite: "Writing", sendSpeak: "Speaking", sendMine: "My work", sendNone: "You haven't sent anything yet.",
+    sendBtn: "Send to my teacher", sendSent: "Sent! Your teacher will reply soon.", sendWords: "words", sendMin: "at least",
+    sendRec: "⏺ Record", sendStop: "⏹ Stop", sendReRec: "🔁 Record again", sendSec: "sec", sendRecHint: "Up to 3 minutes. Record, listen, then send.",
+    sendWaiting: "⏳ Waiting for a reply", sendReplied: "💬 Teacher's reply", sendLogin: "Log in to send work to your teacher.",
+    sendNoRec: "Your browser can't record audio. Try Chrome or Safari.", sendYour: "Your text", sendDel: "Delete", sendNewReply: "New reply from your teacher on your work",
+    sendSpeakSec: "about {n} sec", sendFree: "Free topic", sendFreeD: "Write or record anything you like: a question, a story, a diary entry.",
+    tpWorks: "Student work", tpWorksNone: "No work yet.", tpOnlyNew: "Only without a reply", tpReplyPh: "Write a reply…", tpReplySend: "Reply", tpReplied: "Replied",
+    twTitle: "Tongue twisters", twSub: "Say the tongue twister into the microphone — fast and clearly!",
+    cwTitle: "Crossword", cwSub: "Fill in the crossword with Russian words from your flashcards.", cwAcross: "Across", cwDown: "Down", cwCheck: "Check", cwShow: "Show answers", cwNew: "New crossword",
+    cwSolved: "Solved {a} of {b} words", cwFew: "Not enough words for a crossword at this level.",
+    culTitle: "Culture", culSub: "Short stories about Russian life, traditions, food and books — in simple English with key Russian words.", culWords: "Key words", culAll: "All articles",
+    printBtn: "Print / PDF", printSheet: "Worksheet", printKey: "Answer key", printName: "Name", printDate: "Date", printHint: "In the print window choose “Save as PDF” to get a file.",
+    bookTitle: "Book a lesson with Amina", bookSub: "Want to speak Russian with a teacher? Book a personal lesson.", bookBtn: "Book a lesson"
+  });
+  Object.assign(STR.ru, {
+    navSend: "Письмо и речь", navCulture: "Культура",
+    revTitle: "Повторить сегодня", revSub: "Выученные слова возвращаются через 1, 3, 7, 21 и 60 дней, чтобы остаться в памяти.",
+    revDue: "Слов на повторение сегодня: {n}", revNone: "На сегодня всё повторено ✓", revNext: "Следующее повторение: {d}", revStart: "Повторить",
+    goalTitle: "Цель на сегодня", goalSet: "Цель на день", goalDone: "🎯 Цель на сегодня выполнена! Отличная работа.", goalXp: "очков сегодня",
+    plTitle: "Узнайте свой уровень", plSub: "Около 5 минут: вопросы усложняются, пока не найдётся ваш уровень. Отвечайте только то, что знаете.",
+    plStart: "Начать тест", plBanner: "Не знаете, с какого уровня начать? Пройдите тест на 5 минут.", plResult: "Ваш уровень", plGoLevel: "Начать уровень {lv}",
+    plStartA1: "Начать с самого начала — A1", plQ: "Вопрос", plDontKnow: "Не знаю", plRetake: "Пройти ещё раз", plLast: "Последний результат",
+    plExplain: "Вы ответили правильно минимум на 4 из 6 вопросов на каждом уровне до {lv}.",
+    sendTitle: "Письмо и речь", sendSub: "Напишите текст или запишите голос — преподаватель прочитает или послушает и ответит.",
+    sendWrite: "Письмо", sendSpeak: "Говорение", sendMine: "Мои работы", sendNone: "Вы ещё ничего не отправили.",
+    sendBtn: "Отправить преподавателю", sendSent: "Отправлено! Преподаватель скоро ответит.", sendWords: "слов", sendMin: "минимум",
+    sendRec: "⏺ Записать", sendStop: "⏹ Стоп", sendReRec: "🔁 Записать заново", sendSec: "сек", sendRecHint: "До 3 минут. Запишите, послушайте и отправьте.",
+    sendWaiting: "⏳ Ждёт ответа", sendReplied: "💬 Ответ преподавателя", sendLogin: "Войдите в аккаунт, чтобы отправлять работы преподавателю.",
+    sendNoRec: "Ваш браузер не умеет записывать звук. Попробуйте Chrome или Safari.", sendYour: "Ваш текст", sendDel: "Удалить", sendNewReply: "Новый ответ преподавателя на вашу работу",
+    sendSpeakSec: "примерно {n} сек", sendFree: "Свободная тема", sendFreeD: "Напишите или запишите что угодно: вопрос, историю, дневник.",
+    tpWorks: "Работы студентов", tpWorksNone: "Работ пока нет.", tpOnlyNew: "Только без ответа", tpReplyPh: "Напишите ответ…", tpReplySend: "Ответить", tpReplied: "Отвечено",
+    twTitle: "Скороговорки", twSub: "Скажите скороговорку в микрофон — быстро и чётко!",
+    cwTitle: "Кроссворд", cwSub: "Заполните кроссворд русскими словами из ваших карточек.", cwAcross: "По горизонтали", cwDown: "По вертикали", cwCheck: "Проверить", cwShow: "Показать ответы", cwNew: "Новый кроссворд",
+    cwSolved: "Разгадано {a} из {b} слов", cwFew: "Для кроссворда на этом уровне мало слов.",
+    culTitle: "Культура", culSub: "Короткие рассказы о русской жизни, традициях, еде и книгах — на простом английском с ключевыми русскими словами.", culWords: "Ключевые слова", culAll: "Все статьи",
+    printBtn: "Печать / PDF", printSheet: "Рабочий лист", printKey: "Ответы", printName: "Имя", printDate: "Дата", printHint: "В окне печати выберите «Сохранить как PDF», чтобы получить файл.",
+    bookTitle: "Записаться на урок с Аминой", bookSub: "Хотите поговорить по-русски с преподавателем? Запишитесь на личный урок.", bookBtn: "Записаться"
+  });
+
+  /* ---------- 3. spaced review of flashcards ---------- */
+  var SRS_DAYS = [1, 3, 7, 21, 60];
+  function srsKey(t, k) { return t.id + ":" + k; }
+  function srsUpdate(t, k, yes) {
+    var srs = Store.get("srs", {}), key = srsKey(t, k);
+    if (yes) {
+      var e = srs[key] || { b: -1 }, b = Math.min(e.b + 1, SRS_DAYS.length - 1);
+      srs[key] = { b: b, d: Date.now() + SRS_DAYS[b] * 864e5 };
+    } else delete srs[key];
+    Store.set("srs", srs);
+  }
+  /* every known word gets a review date; old known words without one are spread over the next week */
+  function srsAll() {
+    var srs = Store.get("srs", {}), changed = false, out = [];
+    topics.forEach(function (t) {
+      if (!t.isCards) return;
+      knownOf(t).forEach(function (k) {
+        var key = srsKey(t, k);
+        if (!srs[key]) { srs[key] = { b: 0, d: Date.now() + Math.floor(Math.random() * 7) * 864e5 }; changed = true; }
+        out.push({ t: t, k: k, e: srs[key] });
+      });
+    });
+    if (changed) Store.set("srs", srs);
+    return out;
+  }
+  function srsDue() { var now = Date.now(); return srsAll().filter(function (x) { return x.e.d <= now; }); }
+  function reviewBlock() {
+    var s = L(), due = srsDue(), all = srsAll();
+    if (!all.length) return "";
+    var next = all.filter(function (x) { return x.e.d > Date.now(); }).sort(function (a, b) { return a.e.d - b.e.d; })[0];
+    return '<div class="review-box' + (due.length ? " due" : "") + '"><div class="rv-ic">🔁</div><div class="rv-t"><b>' + esc(s.revTitle) + '</b><span>' +
+      esc(due.length ? s.revDue.replace("{n}", due.length) : s.revNone + (next ? " · " + s.revNext.replace("{d}", fmtDate(next.e.d)) : "")) + '</span></div>' +
+      (due.length ? '<a class="btn" href="#/cards/review">' + esc(s.revStart) + ' →</a>' : "") + '</div>';
+  }
+  function startReview() {
+    var due = shuffle(srsDue()).slice(0, 30);
+    if (!due.length) { location.replace("#/cards"); return; }
+    var pairs = due.map(function (x) { return [x.t, x.k]; });
+    var t = { id: "review", level: state.level, icon: "🔁", isCards: true, title: { en: STR.en.revTitle, ru: STR.ru.revTitle }, src: pairs, items: pairs.map(function (p) { return p[0].items[p[1]]; }) };
+    var idx = t.items.map(function (c, k) { return k; });
+    state.run = { flash: true, topic: t, deck: idx, total: idx.length };
+    renderFlash();
+  }
+
+  /* ---------- 4a. daily goal ---------- */
+  function xpToday() { return Store.get("xpDay", {})[dayKey()] || 0; }
+  function addXpDay(pts) {
+    var m = Store.get("xpDay", {}), k = dayKey(), before = m[k] || 0;
+    m[k] = before + pts;
+    /* keep the last 60 days only */
+    var keys = Object.keys(m).sort(); while (keys.length > 60) delete m[keys.shift()];
+    Store.set("xpDay", m);
+    var g = Store.get("goal", 50);
+    if (before < g && m[k] >= g) setTimeout(function () { Buddy.say(L().goalDone, true, 5000); }, 400);
+  }
+  function goalBlock() {
+    var s = L(), g = Store.get("goal", 50), x = xpToday(), p = Math.min(100, Math.round(x / g * 100));
+    return '<div class="goal-box' + (x >= g ? " done" : "") + '"><div class="goal-ring" style="background:conic-gradient(var(--blue-600) ' + p + '%, var(--blue-100) 0)"><div>' + (x >= g ? "🎯" : p + "%") + '</div></div>' +
+      '<div><b>' + esc(s.goalTitle) + '</b><span>' + x + " / " + g + " " + esc(s.goalXp) + '</span></div><a class="linkbtn" href="#/me">⚙︎</a></div>';
+  }
+  function goalPicker() {
+    var s = L(), g = Store.get("goal", 50);
+    return '<div class="panel"><h2>🎯 ' + esc(s.goalSet) + '</h2><div class="mix-sets">' + [20, 50, 100, 150].map(function (n) {
+      return '<button class="mix-n' + (g === n ? " on" : "") + '" data-goal="' + n + '">' + n + ' XP</button>';
+    }).join("") + '</div><p class="muted small" style="margin-top:10px">' + xpToday() + " " + esc(s.goalXp) + '</p></div>';
+  }
+
+  /* ---------- 4b. placement test ---------- */
+  var PL = null;
+  function plItems(lv) {
+    var pool = [];
+    levelTopics(lv).forEach(function (t) {
+      if (isCaseSec(t)) return;
+      t.items.forEach(function (it) { if ((it.t === "mc" || it.t === "in") && /[а-яё]/i.test(it.q) && !/^Choose|^Is a comma|^Which|^How is/.test(it.q)) pool.push({ it: it, t: t }); });
+    });
+    return shuffle(pool).slice(0, 6);
+  }
+  function renderPlacementIntro() {
+    var s = L(), last = Store.get("placement", null);
+    h('<section class="hero hero-small hero-tests"><div><h1>🧭 ' + esc(s.plTitle) + '</h1><p>' + esc(s.plSub) + '</p></div></section>' +
+      '<div class="panel center"><div class="pl-levels">' + LEVELS.map(function (lv) { return '<span>' + lv + '</span>'; }).join("") + '</div>' +
+      (last ? '<p class="muted">' + esc(s.plLast) + ': <b>' + last.level + '</b> · ' + esc(fmtDate(last.at)) + '</p>' : "") +
+      '<button class="btn" id="plGo">▶ ' + esc(s.plStart) + '</button></div>');
+    document.getElementById("plGo").onclick = function () { PL = { li: 0, qs: plItems("A1"), i: 0, ok: 0, passed: -1 }; drawPlacement(); };
+  }
+  function drawPlacement() {
+    setBuddy(false);
+    var s = L(), lv = LEVELS[PL.li], q = PL.qs[PL.i], it = q.it;
+    var opts = it.t === "mc" ? shuffle(it.o.slice()) : null;
+    h('<div class="panel tr-box pl-run"><div class="tr-prog"><span>' + lv + '</span><div class="bar"><i style="width:' + Math.round((PL.li * 6 + PL.i) / 36 * 100) + '%"></i></div><span>' + (PL.i + 1) + ' / 6</span></div>' +
+      (q.t.ins ? '<p class="ins">' + esc(tr(q.t.ins)) + '</p>' : "") + '<h2 class="q">' + withGap(it.q) + '</h2>' +
+      (opts ? '<div class="opts">' + opts.map(function (o) { return '<button class="opt" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join("") + '</div>'
+            : '<div class="answer-row"><input class="answer-input" id="plIn" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="plOk">' + esc(s.trCheck) + '</button></div>' + kbToggleBtn()) +
+      '<div class="btn-row"><button class="btn ghost" id="plSkip">' + esc(s.plDontKnow) + '</button></div></div>');
+    function answer(ok) {
+      if (ok) PL.ok++;
+      PL.i++;
+      if (PL.i < 6) return drawPlacement();
+      if (PL.ok >= 4) PL.passed = PL.li;
+      if (PL.ok >= 4 && PL.li < LEVELS.length - 1) { PL.li++; PL.i = 0; PL.ok = 0; PL.qs = plItems(LEVELS[PL.li]); return drawPlacement(); }
+      finishPlacement();
+    }
+    app.querySelectorAll(".opt").forEach(function (b) { b.onclick = function () { answer(b.dataset.v === it.o[0]); }; });
+    var inp = document.getElementById("plIn");
+    if (inp) {
+      var go = function () { if (!inp.value.trim()) return inp.focus(); answer([].concat(it.a).some(function (a) { return norm(a) === norm(inp.value); })); };
+      document.getElementById("plOk").onclick = go;
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
+      if (window.innerWidth > 900) inp.focus();
+    }
+    document.getElementById("plSkip").onclick = function () { answer(false); };
+  }
+  function finishPlacement() {
+    var s = L(), lv = PL.passed < 0 ? "A1" : LEVELS[Math.min(PL.passed + 1, LEVELS.length - 1)];
+    var passedLv = PL.passed < 0 ? null : LEVELS[PL.passed];
+    /* recommend the level after the last one passed (or C2 if everything was passed) */
+    if (PL.passed === LEVELS.length - 1) lv = "C2";
+    Store.set("placement", { level: lv, passed: passedLv, at: Date.now() });
+    award(true, 30);
+    h('<div class="panel center tr-result"><div class="big">🧭</div><h2>' + esc(s.plResult) + ': <span class="pl-big">' + lv + '</span></h2>' +
+      '<p class="muted">' + esc(tr(LEVEL_NAMES[lv])) + '</p>' + (passedLv ? '<p class="muted small">' + esc(s.plExplain.replace("{lv}", passedLv)) + '</p>' : "") +
+      '<div class="btn-row center"><a class="btn" id="plLevel" href="#/level/' + lv + '">' + esc(passedLv ? s.plGoLevel.replace("{lv}", lv) : s.plStartA1) + ' →</a><a class="btn light" href="#/placement">🔁 ' + esc(s.plRetake) + '</a></div></div>');
+    PL = null;
+  }
+  function placementBanner() {
+    if (Store.get("placement", null)) return "";
+    var s = L();
+    return '<a class="pl-banner" href="#/placement"><span>🧭</span><div><b>' + esc(s.plTitle) + '</b><small>' + esc(s.plBanner) + '</small></div><i>→</i></a>';
+  }
+
+  /* ---------- 9. booking a lesson ---------- */
+  function bookBlock() {
+    if (!CFG.bookingUrl) return "";
+    var s = L();
+    return '<a class="book-box" href="' + esc(CFG.bookingUrl) + '" target="_blank" rel="noopener"><div class="book-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ crop: "bust" }) : "👩‍🏫") + '</div>' +
+      '<div><b>' + esc(s.bookTitle) + '</b><small>' + esc(s.bookSub) + '</small></div><span class="btn small">' + esc(s.bookBtn) + ' ↗</span></a>';
+  }
+
+  /* extra blocks on the home page and in Flashcards */
+  function injectHomeExtras() {
+    var hero = app.querySelector(".hero"); if (!hero || app.querySelector(".home-extras")) return;
+    hero.insertAdjacentHTML("afterend", '<div class="home-extras">' + placementBanner() + '<div class="home-row">' + goalBlock() + reviewBlock() + '</div>' + bookBlock() + '</div>');
+  }
+
+  /* ---------- 2. work for the teacher: writing & voice ---------- */
+  var SEND = { list: null, at: 0 };
+  var WS_ALL = {}; Object.keys(RWA.WS || {}).forEach(function (lv) { RWA.WS[lv].forEach(function (w) { WS_ALL[w[0]] = { id: w[0], kind: w[1], ru: w[2], en: w[3], min: w[4], level: lv }; }); });
+  ["write", "speak"].forEach(function (k) { WS_ALL["free-" + k] = { id: "free-" + k, kind: k, ru: STR.ru.sendFree, en: STR.en.sendFree, min: 0, level: "", free: true }; });
+  function loadMyWork() {
+    if (!ACC.on || !ACC.user) return Promise.resolve([]);
+    return ACC.sb.from("submissions").select("*").eq("student_id", ACC.user.id).order("created_at", { ascending: false }).limit(100)
+      .then(function (r) { SEND.list = r.data || []; SEND.at = Date.now(); return SEND.list; }, function () { return []; });
+  }
+  function workItem(w, teacher) {
+    var s = L(), p = WS_ALL[w.ref];
+    return '<div class="work' + (w.reply ? " replied" : "") + '"><div class="work-top"><b>' + (w.kind === "audio" ? "🎤 " : "✍️ ") + esc(p ? (p.level ? p.level + " · " : "") + p.ru : w.prompt) + '</b><small>' + esc(fmtDate(w.created_at)) + '</small></div>' +
+      (w.body ? '<p class="work-text">' + esc(w.body) + '</p>' : "") +
+      (w.audio_path ? '<audio controls preload="none" data-audio="' + esc(w.audio_path) + '"></audio>' : "") +
+      (w.reply ? '<div class="work-reply"><b>' + esc(s.sendReplied) + ':</b><p>' + esc(w.reply) + '</p></div>' : (teacher ? "" : '<div class="muted small">' + esc(s.sendWaiting) + ' · <button class="linkbtn" data-delwork="' + w.id + '" data-path="' + esc(w.audio_path || "") + '">' + esc(s.sendDel) + '</button></div>')) + '</div>';
+  }
+  /* audio files are private: load a short-lived link when the player is shown */
+  function wireAudio(root) {
+    root.querySelectorAll("audio[data-audio]").forEach(function (a) {
+      ACC.sb.storage.from("voice").createSignedUrl(a.dataset.audio, 3600).then(function (r) { if (r.data && r.data.signedUrl) a.src = r.data.signedUrl; });
+    });
+  }
+  function renderSendHome() {
+    var s = L(), lv = state.level, ws = (RWA.WS || {})[lv] || [];
+    var card = function (w) { return '<a class="card ws-card" href="#/send/' + w[0] + '"><div class="icon">' + (w[1] === "write" ? "✍️" : "🎤") + '</div><h3>' + esc(w[2]) + '</h3><p class="muted">' + esc(w[3]) + '</p><span class="tag">' + (w[1] === "write" ? esc(s.sendMin) + " " + w[4] + " " + esc(s.sendWords) : esc(s.sendSpeakSec.replace("{n}", w[4]))) + '</span></a>'; };
+    var html = '<section class="hero hero-small hero-send"><div><h1>✉️ ' + esc(s.sendTitle) + '</h1><p>' + esc(s.sendSub) + '</p></div></section>' +
+      '<div id="myWork"></div>' + levelTabs("#/send/level/") +
+      '<h2 class="section-title">✍️ ' + esc(s.sendWrite) + " · " + lv + '</h2><div class="grid">' + ws.filter(function (w) { return w[1] === "write"; }).map(card).join("") +
+      '<a class="card ws-card free" href="#/send/free-write"><div class="icon">📝</div><h3>' + esc(s.sendFree) + '</h3><p class="muted">' + esc(s.sendFreeD) + '</p></a></div>' +
+      '<h2 class="section-title">🎤 ' + esc(s.sendSpeak) + " · " + lv + '</h2><div class="grid">' + ws.filter(function (w) { return w[1] === "speak"; }).map(card).join("") +
+      '<a class="card ws-card free" href="#/send/free-speak"><div class="icon">🎙️</div><h3>' + esc(s.sendFree) + '</h3><p class="muted">' + esc(s.sendFreeD) + '</p></a></div>';
+    h(html);
+    var box = document.getElementById("myWork");
+    if (!ACC.on || !ACC.user) { box.innerHTML = '<div class="panel muted">' + esc(s.sendLogin) + '</div>'; return; }
+    loadMyWork().then(function (list) {
+      if (!document.getElementById("myWork")) return;
+      box.innerHTML = '<details class="panel my-work"' + (list.some(function (w) { return w.reply && !w.seen; }) ? " open" : "") + '><summary><h2>📂 ' + esc(s.sendMine) + ' <span class="muted">(' + list.length + ')</span>' +
+        (list.some(function (w) { return w.reply && !w.seen; }) ? ' <b class="dot"></b>' : "") + '</h2></summary>' +
+        (list.length ? list.map(function (w) { return workItem(w, false); }).join("") : '<p class="muted">' + esc(s.sendNone) + '</p>') + '</details>';
+      wireAudio(box);
+      box.querySelectorAll("[data-delwork]").forEach(function (b) {
+        b.onclick = function () {
+          if (!confirm(s.sendDel + "?")) return;
+          ACC.sb.from("submissions").delete().eq("id", b.dataset.delwork).then(function () {
+            if (b.dataset.path) ACC.sb.storage.from("voice").remove([b.dataset.path]);
+            renderSendHome();
+          });
+        };
+      });
+      var det = box.querySelector("details");
+      var markSeen = function () { if (det.open && list.some(function (w) { return w.reply && !w.seen; })) ACC.sb.rpc("mark_submissions_seen").then(function () { list.forEach(function (w) { w.seen = true; }); SCHOOL.subNew = 0; }); };
+      det.addEventListener("toggle", markSeen); markSeen();
+    });
+  }
+  var REC = null;
+  function stopRec() { if (REC && REC.mr && REC.mr.state === "recording") REC.mr.stop(); if (REC && REC.stream) REC.stream.getTracks().forEach(function (t) { t.stop(); }); clearInterval(REC && REC.timer); }
+  function renderSendTask(p) {
+    var s = L();
+    stopRec(); REC = null;
+    var back = '<a class="back" href="#/send' + (p.level ? "/level/" + p.level : "") + '">← ' + esc(s.sendTitle) + '</a>';
+    var head = '<div class="topic-head"><div class="icon">' + (p.kind === "write" ? "✍️" : "🎤") + '</div><div><span class="tag">' + (p.level || "✨") + " · " + esc(p.kind === "write" ? s.sendWrite : s.sendSpeak) + '</span><h1>' + esc(p.free ? tr({ en: p.en, ru: p.ru }) : p.ru) + '</h1>' +
+      (p.free ? '<p class="muted">' + esc(s.sendFreeD) + '</p>' : '<p class="muted">' + esc(p.en) + '</p>') + '</div></div>';
+    if (!ACC.on || !ACC.user) return h(back + '<div class="panel">' + head + '<p class="feedback">' + esc(s.sendLogin) + '</p></div>');
+    if (p.kind === "write") {
+      var draftKey = "draft:" + p.id;
+      h(back + '<div class="panel">' + head + '<textarea class="t-write ws-text" id="wsText" rows="10" spellcheck="false" placeholder="' + esc(s.sendYour) + '…"></textarea>' + kbToggleBtn() +
+        '<div class="ws-foot"><span class="muted" id="wsCount">0 ' + esc(s.sendWords) + '</span><button class="btn" id="wsSend">📨 ' + esc(s.sendBtn) + '</button></div><div id="wsMsg"></div></div>');
+      var ta = document.getElementById("wsText"), cnt = document.getElementById("wsCount");
+      ta.value = Store.get(draftKey, "") || "";
+      var upd = function () { var n = (ta.value.match(/[A-Za-zА-Яа-яЁё0-9-]+/g) || []).length; cnt.textContent = n + " " + s.sendWords + (p.min ? " / " + s.sendMin + " " + p.min : ""); cnt.className = p.min && n < p.min ? "muted" : "ok-text"; Store.set(draftKey, ta.value); };
+      ta.addEventListener("input", upd); upd();
+      document.getElementById("wsSend").onclick = function () {
+        var v = ta.value.trim(); if (!v) return ta.focus();
+        var b = this; b.disabled = true;
+        ACC.sb.from("submissions").insert({ kind: "text", ref: p.id, prompt: (p.ru || "").slice(0, 600), body: v.slice(0, 6000) }).then(function (r) {
+          if (r.error) { b.disabled = false; return document.getElementById("wsMsg").innerHTML = '<p class="feedback bad">' + esc(authError(r.error)) + '</p>'; }
+          Store.set(draftKey, ""); award(true, 30);
+          document.getElementById("wsMsg").innerHTML = '<p class="feedback ok">✅ ' + esc(s.sendSent) + '</p>';
+          setTimeout(function () { location.hash = "#/send" + (p.level ? "/level/" + p.level : ""); }, 1400);
+        });
+      };
+      return;
+    }
+    var can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    h(back + '<div class="panel">' + head + (can ? '<p class="muted small">' + esc(s.sendRecHint) + '</p><div class="rec-box"><button class="btn mic" id="recBtn">' + esc(s.sendRec) + '</button><span class="rec-time" id="recTime">0 ' + esc(s.sendSec) + '</span></div>' +
+      '<audio id="recPlay" controls style="display:none"></audio><div class="btn-row"><button class="btn" id="recSend" disabled>📨 ' + esc(s.sendBtn) + '</button></div><div id="wsMsg"></div>'
+      : '<p class="feedback bad">' + esc(s.sendNoRec) + '</p>') + '</div>');
+    if (!can) return;
+    var btn = document.getElementById("recBtn"), tm = document.getElementById("recTime"), play = document.getElementById("recPlay"), send = document.getElementById("recSend");
+    btn.onclick = function () {
+      if (REC && REC.mr && REC.mr.state === "recording") { stopRec(); return; }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        var type = ["audio/webm", "audio/mp4", "audio/ogg"].filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] || "";
+        var mr = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream), chunks = [], t0 = Date.now();
+        REC = { mr: mr, stream: stream, blob: null };
+        mr.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        mr.onstop = function () {
+          clearInterval(REC.timer);
+          REC.blob = new Blob(chunks, { type: mr.mimeType || type || "audio/webm" });
+          play.src = URL.createObjectURL(REC.blob); play.style.display = "";
+          btn.textContent = s.sendReRec; btn.classList.remove("on"); send.disabled = false;
+        };
+        mr.start();
+        btn.textContent = s.sendStop; btn.classList.add("on"); send.disabled = true; play.style.display = "none";
+        REC.timer = setInterval(function () { var sec = Math.round((Date.now() - t0) / 1000); tm.textContent = sec + " " + s.sendSec; if (sec >= 180) stopRec(); }, 250);
+      }, function () { document.getElementById("wsMsg").innerHTML = '<p class="feedback bad">' + esc(s.trMicErr) + '</p>'; });
+    };
+    send.onclick = function () {
+      if (!REC || !REC.blob) return;
+      send.disabled = true;
+      var mt = (REC.blob.type || "audio/webm").split(";")[0], ext = /mp4|aac|m4a/.test(mt) ? "m4a" : /ogg/.test(mt) ? "ogg" : "webm";
+      var path = ACC.user.id + "/" + p.id + "-" + Date.now() + "." + ext;
+      ACC.sb.storage.from("voice").upload(path, REC.blob, { contentType: mt, upsert: false }).then(function (r) {
+        if (r.error) throw r.error;
+        return ACC.sb.from("submissions").insert({ kind: "audio", ref: p.id, prompt: (p.ru || "").slice(0, 600), audio_path: path });
+      }).then(function (r) {
+        if (r && r.error) throw r.error;
+        award(true, 30); REC = null;
+        document.getElementById("wsMsg").innerHTML = '<p class="feedback ok">✅ ' + esc(s.sendSent) + '</p>';
+        setTimeout(function () { location.hash = "#/send" + (p.level ? "/level/" + p.level : ""); }, 1400);
+      }).catch(function (e) { send.disabled = false; document.getElementById("wsMsg").innerHTML = '<p class="feedback bad">' + esc(authError(e)) + '</p>'; });
+    };
+  }
+  function routeSend(parts) {
+    if (parts[1] === "level" && LEVELS.indexOf(parts[2]) > -1) { state.level = parts[2]; Store.set("level", state.level); return renderSendHome(); }
+    if (WS_ALL[parts[1]]) return renderSendTask(WS_ALL[parts[1]]);
+    renderSendHome();
+  }
+  /* teacher: all student work */
+  function tpWorks(body, T, redo) {
+    var s = L(), onlyNew = Store.get("tpOnlyNew", true);
+    body.innerHTML = '<p class="muted">' + esc(s.aLoading) + '</p>';
+    ACC.sb.from("submissions").select("*").order("created_at", { ascending: false }).limit(200).then(function (r) {
+      if (r.error) { body.textContent = authError(r.error); return; }
+      var names = {}; T.students.forEach(function (st) { names[st.id] = st.display_name || st.email; });
+      var list = (r.data || []).filter(function (w) { return !onlyNew || !w.reply; });
+      body.innerHTML = '<div class="tp-head"><h2>✉️ ' + esc(s.tpWorks) + ' <span class="muted">(' + list.length + ')</span></h2><label class="tp-filter"><input type="checkbox" id="tpOnlyNew"' + (onlyNew ? " checked" : "") + '> ' + esc(s.tpOnlyNew) + '</label></div>' +
+        (list.length ? list.map(function (w) {
+          return '<div class="tp-work"><div class="tp-s-head"><b>' + esc(names[w.student_id] || "—") + '</b>' + (w.reply ? '<span class="tag ok">✓ ' + esc(s.tpReplied) + '</span>' : "") + '</div>' + workItem(w, true) +
+            '<textarea class="fb-in" data-replyfor="' + w.id + '" placeholder="' + esc(s.tpReplyPh) + '">' + esc(w.reply || "") + '</textarea>' +
+            '<div class="btn-row"><button class="btn small" data-reply="' + w.id + '">' + esc(s.tpReplySend) + '</button><button class="btn small ghost danger" data-delw="' + w.id + '" data-path="' + esc(w.audio_path || "") + '">🗑 ' + esc(s.tpDelete) + '</button></div></div>';
+        }).join("") : '<p class="muted">' + esc(s.tpWorksNone) + '</p>');
+      wireAudio(body);
+      document.getElementById("tpOnlyNew").onchange = function () { Store.set("tpOnlyNew", this.checked); tpWorks(body, T, redo); };
+      body.querySelectorAll("[data-reply]").forEach(function (b) {
+        b.onclick = function () {
+          var v = body.querySelector('[data-replyfor="' + b.dataset.reply + '"]').value.trim(); if (!v) return;
+          b.disabled = true;
+          ACC.sb.rpc("teacher_reply_submission", { p_id: b.dataset.reply, p_reply: v }).then(function (r) { if (r.error) { b.disabled = false; return alert(authError(r.error)); } tpWorks(body, T, redo); });
+        };
+      });
+      body.querySelectorAll("[data-delw]").forEach(function (b) {
+        b.onclick = function () {
+          if (!confirm(s.tpDelete + "?")) return;
+          ACC.sb.from("submissions").delete().eq("id", b.dataset.delw).then(function () { if (b.dataset.path) ACC.sb.storage.from("voice").remove([b.dataset.path]); tpWorks(body, T, redo); });
+        };
+      });
+    });
+  }
+
+  /* ---------- 7a. tongue twisters (uses the speaking trainer) ---------- */
+  function startTwisters() {
+    var li = LEVELS.indexOf(state.level);
+    var pool = (RWA.TWISTERS || []).filter(function (t) { return LEVELS.indexOf(t[2]) <= li; });
+    TRS = { kind: "twisters", items: shuffle(pool).slice(0, 5).map(function (t) { return [t[0], t[1]]; }), i: 0, ok: 0 };
+    drawSpeaking();
+  }
+
+  /* ---------- 7b. crossword from flashcard words ---------- */
+  function buildCrossword(words, maxD) {
+    var grid = {}, placed = [], bb = null;
+    function fits(len, x, y, dir) {
+      if (!bb) return true;
+      var x2 = dir === "a" ? x + len - 1 : x, y2 = dir === "a" ? y : y + len - 1;
+      return Math.max(bb[2], x2) - Math.min(bb[0], x) < maxD && Math.max(bb[3], y2) - Math.min(bb[1], y) < maxD;
+    }
+    function at(x, y) { return grid[x + "," + y]; }
+    function canPlace(w, x, y, dir) {
+      var dx = dir === "a" ? 1 : 0, dy = dir === "a" ? 0 : 1, hits = 0;
+      if (at(x - dx, y - dy) || at(x + dx * w.length, y + dy * w.length)) return -1;
+      for (var i = 0; i < w.length; i++) {
+        var cx = x + dx * i, cy = y + dy * i, c = at(cx, cy);
+        if (c) { if (c.ch !== w[i]) return -1; hits++; continue; }
+        if (at(cx + dy, cy + dx) || at(cx - dy, cy - dx)) return -1; /* no side neighbours */
+      }
+      return hits;
+    }
+    function put(wd, x, y, dir) {
+      var w = wd.w, dx = dir === "a" ? 1 : 0, dy = dir === "a" ? 0 : 1;
+      for (var i = 0; i < w.length; i++) { var k = (x + dx * i) + "," + (y + dy * i); grid[k] = grid[k] || { ch: w[i] }; }
+      placed.push({ w: w, clue: wd.clue, x: x, y: y, dir: dir });
+      var x2 = x + dx * (w.length - 1), y2 = y + dy * (w.length - 1);
+      bb = bb ? [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x2), Math.max(bb[3], y2)] : [x, y, x2, y2];
+    }
+    words.forEach(function (wd, n) {
+      if (!placed.length) return put(wd, 0, 0, "a");
+      var bestP = null, w = wd.w;
+      placed.forEach(function (p) {
+        for (var i = 0; i < p.w.length; i++) for (var j = 0; j < w.length; j++) {
+          if (p.w[i] !== w[j]) continue;
+          var dir = p.dir === "a" ? "d" : "a";
+          var x = p.dir === "a" ? p.x + i : p.x - j, y = p.dir === "a" ? p.y - j : p.y + i;
+          var sc = canPlace(w, x, y, dir);
+          if (sc > 0 && fits(w.length, x, y, dir) && (!bestP || sc > bestP.sc)) bestP = { x: x, y: y, dir: dir, sc: sc };
+        }
+      });
+      if (bestP) put(wd, bestP.x, bestP.y, bestP.dir);
+    });
+    var xs = Object.keys(grid).map(function (k) { return +k.split(",")[0]; }), ys = Object.keys(grid).map(function (k) { return +k.split(",")[1]; });
+    var minX = Math.min.apply(null, xs), minY = Math.min.apply(null, ys);
+    placed.forEach(function (p) { p.x -= minX; p.y -= minY; });
+    var g2 = {}; Object.keys(grid).forEach(function (k) { var a = k.split(","); g2[(a[0] - minX) + "," + (a[1] - minY)] = grid[k]; });
+    var starts = placed.slice().sort(function (a, b) { return a.y - b.y || a.x - b.x; }), num = 0, numAt = {};
+    starts.forEach(function (p) { var k = p.x + "," + p.y; if (!numAt[k]) numAt[k] = ++num; p.n = numAt[k]; });
+    return { grid: g2, words: placed, w: Math.max.apply(null, xs) - minX + 1, h: Math.max.apply(null, ys) - minY + 1, numAt: numAt };
+  }
+  function startCrossword() {
+    var s = L(), cand = [], seen = {};
+    levelDecks(state.level).forEach(function (t) { t.items.forEach(function (c) {
+      var w = String(c.f || "").toLowerCase().replace(/ё/g, "е");
+      if (/^[а-я]{3,10}$/.test(w) && !seen[w]) { seen[w] = 1; cand.push({ w: w, clue: c.b, orig: c.f }); }
+    }); });
+    if (cand.length < 6) return h(trHead("crossword") + '<div class="panel">' + esc(s.cwFew) + '</div>');
+    var bestCw = null, maxD = window.innerWidth < 600 ? 11 : 15;
+    for (var tries = 0; tries < 40; tries++) {
+      var pick = shuffle(cand.filter(function (c) { return c.w.length <= maxD; })).slice(0, 14).sort(function (a, b) { return b.w.length - a.w.length; });
+      var cw = buildCrossword(pick, maxD);
+      if (cw.w <= maxD && cw.h <= maxD && (!bestCw || cw.words.length > bestCw.words.length)) bestCw = cw;
+      if (bestCw && bestCw.words.length >= 9) break;
+    }
+    if (!bestCw) return h(trHead("crossword") + '<div class="panel">' + esc(s.cwFew) + '</div>');
+    TRS = { kind: "crossword", cw: bestCw };
+    drawCrossword();
+  }
+  function drawCrossword() {
+    var s = L(), cw = TRS.cw, cell = "";
+    for (var y = 0; y < cw.h; y++) for (var x = 0; x < cw.w; x++) {
+      var g = cw.grid[x + "," + y], n = cw.numAt[x + "," + y];
+      cell += g ? '<div class="cw-c">' + (n ? '<i>' + n + '</i>' : "") + '<input class="answer-input cw-in" maxlength="1" data-x="' + x + '" data-y="' + y + '" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' : '<div class="cw-e"></div>';
+    }
+    var clues = function (dir) { return cw.words.filter(function (w) { return w.dir === dir; }).sort(function (a, b) { return a.n - b.n; }).map(function (w) { return '<li data-cl="' + w.n + w.dir + '"><b>' + w.n + '.</b> ' + esc(w.clue) + ' <small class="muted">(' + w.w.length + ')</small></li>'; }).join(""); };
+    h(trHead("crossword") + '<div class="panel cw-wrap" style="--cw:min(38px, calc((100vw - 90px) / ' + cw.w + '))"><div class="cw-grid" style="grid-template-columns:repeat(' + cw.w + ', var(--cw))">' + cell + '</div>' +
+      '<div class="cw-clues"><div><h3>→ ' + esc(s.cwAcross) + '</h3><ol>' + clues("a") + '</ol></div><div><h3>↓ ' + esc(s.cwDown) + '</h3><ol>' + clues("d") + '</ol></div></div>' +
+      kbToggleBtn() + '<div id="cwRes"></div><div class="btn-row"><button class="btn" id="cwCheck">' + esc(s.cwCheck) + '</button><button class="btn light" id="cwShow">' + esc(s.cwShow) + '</button><button class="btn ghost" id="cwNew">🔄 ' + esc(s.cwNew) + '</button></div></div>');
+    var dir = "a";
+    var inputAt = function (x, y) { return app.querySelector('.cw-in[data-x="' + x + '"][data-y="' + y + '"]'); };
+    app.querySelectorAll(".cw-in").forEach(function (inp) {
+      inp.addEventListener("focus", function () {
+        var x = +inp.dataset.x, y = +inp.dataset.y;
+        if (!inputAt(x + 1, y) && !inputAt(x - 1, y)) dir = "d"; else if (!inputAt(x, y + 1) && !inputAt(x, y - 1)) dir = "a";
+      });
+      inp.addEventListener("input", function () {
+        var v = inp.value.replace(/[^А-Яа-яЁё]/g, ""); inp.value = v.slice(-1).toLowerCase(); inp.classList.remove("ok", "bad");
+        if (inp.value) { var x = +inp.dataset.x, y = +inp.dataset.y, nx = inputAt(dir === "a" ? x + 1 : x, dir === "a" ? y : y + 1); if (nx) nx.focus(); }
+      });
+      inp.addEventListener("keydown", function (e) {
+        var x = +inp.dataset.x, y = +inp.dataset.y, m = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+        if (m) { var t = inputAt(x + m[0], y + m[1]); if (t) { dir = m[0] ? "a" : "d"; t.focus(); } e.preventDefault(); }
+        if (e.key === "Backspace" && !inp.value) { var p = inputAt(dir === "a" ? x - 1 : x, dir === "a" ? y : y - 1); if (p) { p.focus(); p.value = ""; } e.preventDefault(); }
+      });
+    });
+    var checked = false;
+    function wordOk(w) {
+      var dx = w.dir === "a" ? 1 : 0, dy = w.dir === "a" ? 0 : 1;
+      for (var i = 0; i < w.w.length; i++) { var c = inputAt(w.x + dx * i, w.y + dy * i); if (!c || norm(c.value) !== w.w[i]) return false; }
+      return true;
+    }
+    document.getElementById("cwCheck").onclick = function () {
+      var good = 0;
+      app.querySelectorAll(".cw-in").forEach(function (c) { var g = cw.grid[c.dataset.x + "," + c.dataset.y]; c.classList.remove("ok", "bad"); if (c.value) c.classList.add(norm(c.value) === g.ch ? "ok" : "bad"); });
+      cw.words.forEach(function (w) { var ok = wordOk(w); if (ok) good++; var li = app.querySelector('[data-cl="' + w.n + w.dir + '"]'); if (li) li.classList.toggle("done", ok); });
+      document.getElementById("cwRes").innerHTML = '<p class="feedback ' + (good === cw.words.length ? "ok" : "") + '">' + esc(s.cwSolved.replace("{a}", good).replace("{b}", cw.words.length)) + '</p>';
+      if (!checked && good) { checked = true; award(good === cw.words.length, good * 3); }
+      if (good === cw.words.length) { Store.set("trainerRounds", Store.get("trainerRounds", 0) + 1); checkBadges(); Buddy.say("🧩 " + L().trDone, true, 3000); }
+    };
+    document.getElementById("cwShow").onclick = function () {
+      app.querySelectorAll(".cw-in").forEach(function (c) { var g = cw.grid[c.dataset.x + "," + c.dataset.y]; if (norm(c.value) !== g.ch) { c.value = g.ch; c.classList.add("shown"); } });
+    };
+    document.getElementById("cwNew").onclick = startCrossword;
+  }
+
+  /* ---------- 7c. culture ---------- */
+  function renderCultureHome() {
+    var s = L();
+    h('<section class="hero hero-small hero-culture"><div><h1>🎭 ' + esc(s.culTitle) + '</h1><p>' + esc(s.culSub) + '</p></div></section><div class="grid">' +
+      (RWA.CULTURE || []).map(function (a) { return '<a class="card" href="#/culture/' + a.id + '"><div class="icon">' + a.icon + '</div><h3>' + esc(tr(a.title)) + '</h3><p class="muted">' + esc(state.lang === "ru" ? a.title.en : a.title.ru) + '</p><span class="tag">' + a.level + '</span></a>'; }).join("") + '</div>');
+  }
+  function renderCulture(a) {
+    var s = L();
+    h('<a class="back" href="#/culture">← ' + esc(s.culAll) + '</a><article class="panel th culture"><div class="topic-head"><div class="icon">' + a.icon + '</div><div><span class="tag">' + a.level + " · " + esc(s.culTitle) + '</span><h1>' + esc(a.title.en) + '</h1><p class="muted">' + esc(a.title.ru) + '</p></div></div>' +
+      a.body.map(function (p) { return '<p>' + p + '</p>'; }).join("") +
+      '<h3>📌 ' + esc(s.culWords) + '</h3><div class="cul-words">' + a.words.map(function (w) { return '<div>' + sayBtn(w[0], "small") + '<b>' + esc(w[0]) + '</b><span>' + esc(w[1]) + '</span></div>'; }).join("") + '</div>' +
+      '<div class="th-foot no-print"><button class="btn light" data-print>🖨 ' + esc(s.printBtn) + '</button></div></article>');
+    /* bold Russian words in the text can be heard */
+    app.querySelectorAll(".culture p b").forEach(function (b) { if (/[а-яё]/i.test(b.textContent)) { b.classList.add("say-word"); b.title = "🔊"; b.onclick = function () { speak(b.textContent, 0.85); }; } });
+  }
+
+  /* ---------- 8. printing ---------- */
+  document.addEventListener("click", function (e) { if (e.target.closest("[data-print]")) window.print(); });
+  function renderWorksheet(t) {
+    var s = L(), items = t.items.filter(function (it) { return it.t === "mc" || it.t === "in" || it.t === "order"; });
+    var letters = "abcdef";
+    var row = function (it, i) {
+      if (it.t === "order") return '<li><span class="ws-q">' + shuffle(it.s.replace(/[.!?,]/g, "").split(/\s+/)).map(esc).join(" / ") + '</span>' + (it.tr ? ' <small class="muted">(' + esc(it.tr) + ')</small>' : "") + '<div class="ws-line"></div></li>';
+      var q = '<li><span class="ws-q">' + esc(it.q).replace(/___/g, '<span class="ws-gap"></span>') + '</span>';
+      if (it.t === "mc") q += '<div class="ws-opts">' + shuffle(it.o.slice()).map(function (o, j) { return '<span>' + letters[j] + ') ' + esc(o) + '</span>'; }).join("") + '</div>';
+      else if (it.q.indexOf("___") < 0) q += '<div class="ws-line"></div>';
+      return q + '</li>';
+    };
+    var key = items.map(function (it, i) { return '<li>' + esc(it.t === "order" ? it.s : it.t === "mc" ? it.o[0] : [].concat(it.a)[0]) + (it.en && it.t !== "order" ? ' <small>— ' + esc(it.en) + '</small>' : "") + '</li>'; }).join("");
+    h('<div class="no-print"><a class="back" href="#/topic/' + t.id + '">← ' + esc(tr(t.title)) + '</a><div class="panel print-bar"><span>' + esc(s.printHint) + '</span><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>' +
+      '<article class="worksheet"><header><div><small>Russian with Amina · ' + t.level + '</small><h1>' + t.icon + " " + esc(tr(t.title)) + '</h1></div><div class="ws-meta">' + esc(s.printName) + ': ________________<br>' + esc(s.printDate) + ': ____________</div></header>' +
+      (t.ins ? '<p class="ws-ins">' + esc(tr(t.ins)) + '</p>' : "") + '<ol class="ws-list">' + items.map(row).join("") + '</ol>' +
+      '<section class="ws-key"><h2>✅ ' + esc(s.printKey) + '</h2><ol>' + key + '</ol></section></article>');
+  }
+
   /* ---------- routing ---------- */
   /* the avatar in the corner shows only on the main/menu pages, not inside exercises, theory or texts */
   function setBuddy(on) { document.body.classList.toggle("no-buddy", !on); }
@@ -1395,6 +1919,7 @@
     var hash = location.hash.replace(/^#\/?/, "");
     var parts = hash.split("/");
     setBuddy(!parts[1] || parts[1] === "level");
+    if (typeof stopRec === "function") stopRec();
     if (ACC.on) {
       if (!ACC.sb) return h('<div class="panel center"><h2>⚠️</h2><p>' + esc(L().eNet) + '</p></div>');
       if (!ACC.ready) return h('<div class="panel center muted">' + esc(L().aLoading) + '</div>');
@@ -1414,6 +1939,10 @@
       location.replace("#/"); setTimeout(function () { Buddy.say(on ? L().teacherOn : L().teacherOff, true, 6000); }, 300); return;
     }
     if (parts[0] === "me") return renderMe();
+    if (parts[0] === "placement") return renderPlacementIntro();
+    if (parts[0] === "send") return routeSend(parts);
+    if (parts[0] === "culture") { var ca = (RWA.CULTURE || []).filter(function (a) { return a.id === parts[1]; })[0]; return ca ? renderCulture(ca) : renderCultureHome(); }
+    if (parts[0] === "print" && byId[parts[1]] && !byId[parts[1]].isCards) return renderWorksheet(byId[parts[1]]);
     if (parts[0] === "trainers") return routeTrainers(parts);
     if (parts[0] === "tests") {
       if (LEVELS.indexOf(parts[1]) > -1 && (RWA.tests || {})[parts[1]]) return parts[2] === "run" ? renderTestRun(parts[1]) : renderTestIntro(parts[1]);
@@ -1430,6 +1959,7 @@
     }
     if (parts[0] === "cards") {
       if (parts[1] === "level" && LEVELS.indexOf(parts[2]) > -1) { state.level = parts[2]; Store.set("level", state.level); }
+      else if (parts[1] === "review") return startReview();
       else if (parts[1] === "mix" && LEVELS.indexOf(parts[2]) > -1) { state.level = parts[2]; Store.set("level", state.level); return renderMix(parts[2]); }
       else if (byId[parts[1]] && byId[parts[1]].isCards) return renderDeck(byId[parts[1]]);
       return renderCardsHome();
@@ -1455,7 +1985,7 @@
 
   /* ---------- home ---------- */
   function renderHome() {
-    setTimeout(function () { var hero = app.querySelector(".hero"); if (hero && !app.querySelector(".wotd")) hero.insertAdjacentHTML("afterend", wotdBlock()); injectSchool(); checkBadges(true); }, 0);
+    setTimeout(function () { var hero = app.querySelector(".hero"); if (hero && !app.querySelector(".wotd")) hero.insertAdjacentHTML("afterend", wotdBlock()); injectHomeExtras(); injectSchool(); checkBadges(true); }, 0);
     var s = L();
     var totalEx = topics.reduce(function (n, t) { return n + t.items.length; }, 0);
     var doneCount = topics.filter(function (t) { return best(t.id) >= 80; }).length;
@@ -1514,6 +2044,7 @@
       html += '<button class="btn" id="startBtn">' + (doneToday ? "↻ " + esc(s.repeatToday) : "▶ " + esc(s.start)) + '</button>';
     }
     html += '<a class="btn ghost" href="#/theory/' + t.id + '">📖 ' + esc(s.readTheory) + '</a>';
+    if (!t.isCards) html += '<a class="btn ghost" href="#/print/' + t.id + '">🖨 ' + esc(s.printSheet) + '</a>';
     html += "</div></div>";
     h(html);
     document.getElementById("startBtn").onclick = function () {
@@ -1558,7 +2089,7 @@
     if (t.isCards) {
       html += "<h3>" + esc(s.words) + "</h3>" + TBL([esc(s.ru), esc(s.en), esc(s.example)], t.items.map(function (c) { return ['<b class="w">' + esc(c.f) + "</b>", esc(c.b), c.x ? esc(c.x) + '<br><small class="muted">' + esc(c.xe) + "</small>" : ""]; }));
     }
-    html += '<div class="th-foot"><a class="btn" href="' + (t.isCards ? "#/cards/" : "#/topic/") + t.id + '">' + (t.isCards ? "🃏 " : "✏️ ") + esc(s.practiceThis) + ' →</a></div></article>';
+    html += '<div class="th-foot no-print"><a class="btn" href="' + (t.isCards ? "#/cards/" : "#/topic/") + t.id + '">' + (t.isCards ? "🃏 " : "✏️ ") + esc(s.practiceThis) + ' →</a><button class="btn light" data-print>🖨 ' + esc(s.printBtn) + '</button></div></article>';
     h(html);
   }
 
@@ -1858,6 +2389,7 @@
     var all = Store.get("known", {}), arr = all[t.id] || [], i = arr.indexOf(k);
     if (yes && i < 0) arr.push(k); if (!yes && i > -1) arr.splice(i, 1);
     all[t.id] = arr; Store.set("known", all);
+    srsUpdate(t, k, yes);
   }
   /* ---------- mixed flashcards: words from several sets of one level ---------- */
   Object.assign(STR.en, { mixCardsSub: "Words from different sets of this level, shuffled together. Words you don't know yet come first.", mixSets: "Word sets", mixHowMany: "How many words", mixAll: "All", mixPickOne: "Choose at least one set.", mixSelAll: "Select all", mixSelNone: "Clear" });
@@ -1909,7 +2441,7 @@
 
   function renderCardsHome() {
     var s = L(), html = '<section class="hero hero-small hero-cards"><div><h1>🃏 ' + esc(s.cardsTitle) + '</h1><p>' + esc(s.cardsSub) + '</p></div></section>' +
-      '<h2 class="section-title">' + esc(s.chooseLevel) + '</h2>' + levelTabs("#/cards/level/");
+      reviewBlock() + '<h2 class="section-title">' + esc(s.chooseLevel) + '</h2>' + levelTabs("#/cards/level/");
     var ds = levelDecks(state.level);
     html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + ds.length + " " + esc(s.decks) + '</p></div><a class="btn light" href="#/cards/mix/' + state.level + '">🎲 ' + esc(s.mixed) + '</a></div><div class="grid">';
     ds.forEach(function (t) {
