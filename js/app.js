@@ -1661,6 +1661,11 @@
       ACC.sb.storage.from("voice").createSignedUrl(a.dataset.audio, 3600).then(function (r) { if (r.data && r.data.signedUrl) a.src = r.data.signedUrl; });
     });
   }
+  function sendGuest() {
+    var s = L();
+    return '<div class="send-guest">' + avState("happy", "sg-av") + '<div class="sg-t"><h3>' + esc(s.sgTitle) + '</h3><p>' + esc(s.sgText) + '</p>' +
+      (ACC.on ? '<div class="btn-row"><a class="btn" href="#/login">' + esc(s.aLogin) + '</a><a class="btn light" href="#/signup">' + esc(s.sgSignup) + '</a></div>' : "") + '</div></div>';
+  }
   function renderSendHome() {
     var s = L(), lv = state.level, ws = (RWA.WS || {})[lv] || [];
     var card = function (w) { return '<a class="card ws-card" href="#/send/' + w[0] + '"><div class="icon">' + (w[1] === "write" ? "✍️" : "🎤") + '</div><h3>' + esc(w[2]) + '</h3><p class="muted">' + esc(w[3]) + '</p><span class="tag">' + (w[1] === "write" ? esc(s.sendMin) + " " + w[4] + " " + esc(s.sendWords) : esc(s.sendSpeakSec.replace("{n}", w[4]))) + '</span></a>'; };
@@ -1672,7 +1677,7 @@
       '<a class="card ws-card free" href="#/send/free-speak"><div class="icon">🎙️</div><h3>' + esc(s.sendFree) + '</h3><p class="muted">' + esc(s.sendFreeD) + '</p></a></div>';
     h(html);
     var box = document.getElementById("myWork");
-    if (!ACC.on || !ACC.user) { box.innerHTML = '<div class="panel muted">' + esc(s.sendLogin) + '</div>'; return; }
+    if (!ACC.on || !ACC.user) { box.innerHTML = sendGuest(); return; }
     loadMyWork().then(function (list) {
       if (!document.getElementById("myWork")) return;
       box.innerHTML = '<details class="panel my-work"' + (list.some(function (w) { return w.reply && !w.seen; }) ? " open" : "") + '><summary><h2>📂 ' + esc(s.sendMine) + ' <span class="muted">(' + list.length + ')</span>' +
@@ -1701,7 +1706,7 @@
     var back = '<a class="back" href="#/send' + (p.level ? "/level/" + p.level : "") + '">← ' + esc(s.sendTitle) + '</a>';
     var head = '<div class="topic-head"><div class="icon">' + (p.kind === "write" ? "✍️" : "🎤") + '</div><div><span class="tag">' + (p.level || "✨") + " · " + esc(p.kind === "write" ? s.sendWrite : s.sendSpeak) + '</span><h1>' + esc(p.free ? tr({ en: p.en, ru: p.ru }) : p.ru) + '</h1>' +
       (p.free ? '<p class="muted">' + esc(s.sendFreeD) + '</p>' : '<p class="muted">' + esc(p.en) + '</p>') + '</div></div>';
-    if (!ACC.on || !ACC.user) return h(back + '<div class="panel">' + head + '<p class="feedback">' + esc(s.sendLogin) + '</p></div>');
+    if (!ACC.on || !ACC.user) return h(back + '<div class="panel">' + head + '</div>' + sendGuest());
     if (p.kind === "write") {
       var draftKey = "draft:" + p.id;
       h(back + '<div class="panel">' + head + '<textarea class="t-write ws-text" id="wsText" rows="10" spellcheck="false" placeholder="' + esc(s.sendYour) + '…"></textarea>' + kbToggleBtn() +
@@ -2223,27 +2228,97 @@
     h(html);
   }
 
+  Object.assign(STR.en, {
+    sgTitle: "Get a personal reply from Amina", sgText: "Write a text or record your voice — Amina reads it, listens and replies with corrections. Log in to send your work; you can sign up with an invite code from your teacher.", sgSignup: "I have an invite code",
+    lnStats: [["topics"], ["exercises"], ["words"], ["texts & audio"]],
+    lnTryK: "Try it now", lnTryT: "This is what practice feels like", lnTryS: "Pick an answer — you get the check, the rule and the translation at once.",
+    lnTryNext: "Next question", lnTryEnd: "That's it! Ready for a whole course like this?",
+    lnTry: [["Я живу в ___ . (Москва)", ["Москве", "Москва", "Москву"], "в + Prepositional case: Москва → в Москве.", "I live in Moscow."],
+            ["У меня есть ___ . (брат)", ["брат", "брата", "брату"], "у меня есть + Nominative: the thing you have doesn't change.", "I have a brother."],
+            ["Вчера она ___ книгу.", ["читала", "читал", "читает"], "Past tense agrees with gender: она → -ла.", "Yesterday she was reading a book."]],
+    lnWhyK: "Why here", lnWhyT: "Not just another app",
+    lnWhy: [["✉️", "A real teacher", "Send a text or a voice message — Amina reads it, listens and replies."],
+            ["🧭", "Your own path", "No guessing what to do next: lesson by lesson, the site leads the way."],
+            ["📝", "Mistakes become lessons", "Every wrong answer is saved, with the rule one click away."],
+            ["🔁", "Words that stay", "Flashcards return exactly when you start to forget them."],
+            ["🌐", "Explained in English", "Every answer comes with a short explanation and a translation."],
+            ["📱", "Anywhere, any device", "Russian keyboard built in, works on your phone, and it's free."]],
+    lnLvK: "Levels", lnLvT: "From the first letter to C2",
+    lnLv: { A1: "Say hello, talk about yourself, numbers, present tense", A2: "City, shops, travel; past and future; the cases begin",
+            B1: "Verb aspect, motion verbs, plans, feelings, opinions", B2: "Participles, news, society, arguing your point",
+            C1: "Style and register, idioms, business and academic Russian", C2: "Fine nuance, paronyms, literary and official Russian" },
+    lnLvGo: "Start {lv}", lnTopics: "{n} topics",
+    lnEndT: "Your Russian starts with one small step", lnEndS: "Take the 5-minute test and get your personal course."
+  });
+  Object.assign(STR.ru, {
+    sgTitle: "Получите личный ответ от Амины", sgText: "Напишите текст или запишите голос — Амина прочитает, послушает и ответит с исправлениями. Чтобы отправить работу, войдите в аккаунт; зарегистрироваться можно по коду от преподавателя.", sgSignup: "У меня есть код",
+    lnStats: [["тем"], ["упражнений"], ["слов"], ["текстов и аудио"]],
+    lnTryK: "Попробуйте", lnTryT: "Вот так выглядит практика", lnTryS: "Выберите ответ — сразу увидите проверку, правило и перевод.",
+    lnTryNext: "Следующий вопрос", lnTryEnd: "Вот и всё! Готовы к целому курсу в таком формате?",
+    lnTry: [["Я живу в ___ . (Москва)", ["Москве", "Москва", "Москву"], "в + предложный падеж: Москва → в Москве.", "I live in Moscow."],
+            ["У меня есть ___ . (брат)", ["брат", "брата", "брату"], "у меня есть + именительный падеж: то, что у вас есть, не меняется.", "I have a brother."],
+            ["Вчера она ___ книгу.", ["читала", "читал", "читает"], "Прошедшее время согласуется с родом: она → -ла.", "Yesterday she was reading a book."]],
+    lnWhyK: "Почему здесь", lnWhyT: "Не просто ещё одно приложение",
+    lnWhy: [["✉️", "Живой преподаватель", "Отправьте текст или голосовое — Амина прочитает, послушает и ответит."],
+            ["🧭", "Ваш личный путь", "Не нужно гадать, что делать дальше: сайт ведёт вас урок за уроком."],
+            ["📝", "Ошибки — это уроки", "Каждая ошибка сохраняется, а правило открывается в один клик."],
+            ["🔁", "Слова запоминаются", "Карточки возвращаются как раз тогда, когда вы начинаете их забывать."],
+            ["🌐", "Объяснения на английском", "К каждому ответу — короткое объяснение и перевод."],
+            ["📱", "Где угодно", "Встроенная русская клавиатура, удобно с телефона, и это бесплатно."]],
+    lnLvK: "Уровни", lnLvT: "От первой буквы до C2",
+    lnLv: { A1: "Приветствия, рассказ о себе, числа, настоящее время", A2: "Город, магазины, поездки; прошедшее и будущее; падежи",
+            B1: "Вид глагола, глаголы движения, планы, чувства, мнения", B2: "Причастия, новости, общество, аргументы",
+            C1: "Стиль и регистр, идиомы, деловой и научный русский", C2: "Тонкие оттенки, паронимы, книжный и официальный стиль" },
+    lnLvGo: "Начать {lv}", lnTopics: "Тем: {n}",
+    lnEndT: "Ваш русский начинается с одного шага", lnEndS: "Пройдите тест за 5 минут и получите свой курс."
+  });
   function renderLanding() {
-    var s = L(), T = s.lnT;
+    var s = L();
     var nEx = topics.reduce(function (n, t) { return n + (t.isCards ? 0 : t.items.length); }, 0);
     var nW = topics.reduce(function (n, t) { return n + (t.isCards ? t.items.length : 0); }, 0);
-    var tiles = [["📖", s.navTheory, T.theory, "#/theory"], ["✏️", s.navPractice, T.practice.replace("{n}", nEx), "#/practice"], ["🃏", s.navCards, T.cards.replace("{n}", nW), "#/cards"],
-      ["📚", s.navReading, T.reading.replace("{n}", texts.length), "#/reading"], ["🎧", s.navListen, T.listening.replace("{n}", listens.length), "#/listening"],
-      ["🎯", s.navTrainers, T.trainers, "#/trainers"], ["✉️", s.navSend, T.send, "#/send"], ["🎭", s.navCulture, T.culture, "#/culture"]];
+    var nums = [topics.filter(function (t) { return !t.isCards; }).length, nEx, nW, texts.length + listens.length];
     var html = '<section class="land-hero"><div class="lh-text"><span class="lh-kicker">' + esc(s.lnKicker) + '</span><h1>' + esc(s.lnTitle) + '</h1><p>' + esc(s.lnSub) + '</p>' +
       '<div class="lh-cta"><a class="btn coral big" href="#/placement">' + esc(s.lnFind) + ' <small>· ' + esc(s.lnFindT) + '</small></a><a class="btn white big" href="#/start/A1">' + esc(s.lnZero) + '</a></div>' +
       '<div class="lh-know"><span>' + esc(s.lnKnow) + '</span>' + LEVELS.map(function (lv) { return '<a href="#/start/' + lv + '">' + lv + '</a>'; }).join("") + '</div></div>' +
-      '<div class="lh-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ mood: "happy" }) : "") + '</div></section>';
-    html += '<h2 class="section-title center-t">' + esc(s.lnHow) + '</h2><ol class="how">' + s.lnSteps.map(function (x, i) {
-      return '<li><span class="how-n">' + (i + 1) + '</span><b>' + esc(x[0]) + '</b><p>' + esc(x[1]) + '</p></li>';
-    }).join("") + '</ol>';
-    html += '<h2 class="section-title center-t">' + esc(s.lnInside) + '</h2><div class="inside">' + tiles.map(function (x) {
-      return '<a class="in-tile" href="' + x[3] + '"><span class="icon">' + x[0] + '</span><div><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></div></a>';
-    }).join("") + '</div>';
-    html += '<section class="about"><div class="ab-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ crop: "bust" }) : "") + '</div><div><h2>' + esc(s.lnAboutT) + '</h2><p>' + esc(s.lnAbout) + '</p>' +
-      (CFG.bookingUrl ? '<a class="btn light" href="' + esc(CFG.bookingUrl) + '" target="_blank" rel="noopener">' + esc(s.bookBtn) + ' ↗</a>' : "") + '</div></section>';
-    html += '<section class="land-end"><p>' + esc(s.lnBottom) + '</p><div class="btn-row center"><a class="btn coral big" href="#/placement">' + esc(s.lnFind) + '</a><a class="btn light big" href="#/start/A1">' + esc(s.lnZero) + '</a></div></section>';
+      '<div class="lh-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ mood: "happy" }) : "") + '</div>' +
+      '<div class="lh-stats">' + nums.map(function (n, i) { return '<div><b>' + n.toLocaleString("en").replace(/,/g, " ") + '</b><span>' + esc(s.lnStats[i][0]) + '</span></div>'; }).join("") + '</div></section>';
+    /* try it */
+    html += '<section class="land-sec try"><div class="try-text"><span class="sec-k">' + esc(s.lnTryK) + '</span><h2>' + esc(s.lnTryT) + '</h2><p>' + esc(s.lnTryS) + '</p></div><div class="try-box" id="tryBox"></div></section>';
+    /* why */
+    html += '<section class="land-sec"><div class="sec-head"><span class="sec-k">' + esc(s.lnWhyK) + '</span><h2>' + esc(s.lnWhyT) + '</h2></div><div class="why">' + s.lnWhy.map(function (w) {
+      return '<div class="why-c"><span class="icon">' + w[0] + '</span><b>' + esc(w[1]) + '</b><p>' + esc(w[2]) + '</p></div>';
+    }).join("") + '</div></section>';
+    /* levels */
+    html += '<section class="land-sec"><div class="sec-head"><span class="sec-k">' + esc(s.lnLvK) + '</span><h2>' + esc(s.lnLvT) + '</h2></div><div class="lv-grid">' + LEVELS.map(function (lv, i) {
+      return '<a class="lv-card" href="#/start/' + lv + '" style="--k:' + i + '"><div class="lv-top"><span class="lv-badge">' + lv + '</span><small>' + esc(tr(LEVEL_NAMES[lv])) + '</small></div><p>' + esc(s.lnLv[lv]) + '</p>' +
+        '<div class="lv-foot"><span>' + esc(s.lnTopics.replace("{n}", levelTopics(lv).length)) + '</span><b>' + esc(s.lnLvGo.replace("{lv}", lv)) + ' →</b></div></a>';
+    }).join("") + '</div></section>';
+    /* about */
+    html += '<section class="about"><div class="ab-av">' + (window.RWA_AVATAR ? RWA_AVATAR({ crop: "bust", mood: "happy" }) : "") + '</div><div><h2>' + esc(s.lnAboutT) + '</h2><p>' + esc(s.lnAbout) + '</p>' +
+      (CFG.bookingUrl ? '<a class="btn coral" href="' + esc(CFG.bookingUrl) + '" target="_blank" rel="noopener">' + esc(s.bookBtn) + ' ↗</a>' : "") + '</div></section>';
+    html += '<section class="land-end"><h2>' + esc(s.lnEndT) + '</h2><p>' + esc(s.lnEndS) + '</p><div class="btn-row center"><a class="btn coral big" href="#/placement">' + esc(s.lnFind) + '</a><a class="btn white big" href="#/start/A1">' + esc(s.lnZero) + '</a></div></section>';
     h(html);
+    var k = 0, box = document.getElementById("tryBox");
+    function draw() {
+      if (k >= s.lnTry.length) {
+        box.innerHTML = '<div class="try-end">' + avState("cheer", "try-av") + '<p>' + esc(s.lnTryEnd) + '</p><a class="btn coral" href="#/placement">' + esc(s.lnFind) + ' →</a></div>'; return;
+      }
+      var q = s.lnTry[k], opts = shuffle(q[1].slice());
+      box.innerHTML = '<div class="try-top"><span>' + (k + 1) + " / " + s.lnTry.length + '</span><div class="bar"><i style="width:' + Math.round(k / s.lnTry.length * 100) + '%"></i></div></div>' +
+        '<div class="question">' + withGap(q[0]) + '</div><div class="options">' + opts.map(function (o) { return '<button class="opt" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join("") + '</div><div class="try-fb"></div>';
+      box.querySelectorAll(".opt").forEach(function (b) {
+        b.onclick = function () {
+          if (box.querySelector(".opt[disabled]")) return;
+          var ok = b.dataset.v === q[1][0];
+          box.querySelectorAll(".opt").forEach(function (x) { x.disabled = true; if (x.dataset.v === q[1][0]) x.classList.add("ok"); });
+          if (!ok) b.classList.add("bad");
+          box.querySelector(".try-fb").innerHTML = '<div class="feedback ' + (ok ? "ok" : "bad") + '"><b>' + esc(ok ? pick(s.right) : s.wrong) + '</b><span class="expl">' + esc(q[2]) + '</span><span class="trans"><i>' + esc(q[3]) + '</i></span>' +
+            '<button class="btn" id="tryNext">' + esc(s.lnTryNext) + ' →</button></div>';
+          document.getElementById("tryNext").onclick = function () { k++; draw(); };
+        };
+      });
+    }
+    draw();
   }
 
   /* ---------- mistakes notebook ---------- */
