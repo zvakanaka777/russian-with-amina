@@ -1422,7 +1422,7 @@
     cwTitle: "Crossword", cwSub: "Fill in the crossword with Russian words from your flashcards.", cwAcross: "Across", cwDown: "Down", cwCheck: "Check", cwShow: "Show answers", cwNew: "New crossword",
     cwSolved: "Solved {a} of {b} words", cwFew: "Not enough words for a crossword at this level.",
     culTitle: "Culture", culSub: "Short stories about Russian life, traditions, food and books — in simple English with key Russian words.", culWords: "Key words", culAll: "All articles",
-    bookBtn: "Whole level (PDF)", bookTitle: "Whole level", bookWords: "Word lists", bookCover: "Theory and exercises for the whole level.", bookContents: "Contents",
+    lvlBookBtn: "Whole level (PDF)", lvlBookTitle: "Whole level", bookWords: "Word lists", bookCover: "Theory and exercises for the whole level.", bookContents: "Contents",
     printBtn: "Print / PDF", printSheet: "Worksheet", printKey: "Answer key", printName: "Name", printDate: "Date", printHint: "In the print window choose “Save as PDF” to get a file.",
     bookTitle: "Book a lesson with Amina", bookSub: "Want to speak Russian with a teacher? Book a personal lesson.", bookBtn: "Book a lesson"
   });
@@ -1447,7 +1447,7 @@
     cwTitle: "Кроссворд", cwSub: "Заполните кроссворд русскими словами из ваших карточек.", cwAcross: "По горизонтали", cwDown: "По вертикали", cwCheck: "Проверить", cwShow: "Показать ответы", cwNew: "Новый кроссворд",
     cwSolved: "Разгадано {a} из {b} слов", cwFew: "Для кроссворда на этом уровне мало слов.",
     culTitle: "Культура", culSub: "Короткие рассказы о русской жизни, традициях, еде и книгах — на простом английском с ключевыми русскими словами.", culWords: "Ключевые слова", culAll: "Все статьи",
-    bookBtn: "Весь уровень (PDF)", bookTitle: "Весь уровень", bookWords: "Списки слов", bookCover: "Теория и упражнения всего уровня.", bookContents: "Содержание",
+    lvlBookBtn: "Весь уровень (PDF)", lvlBookTitle: "Весь уровень", bookWords: "Списки слов", bookCover: "Теория и упражнения всего уровня.", bookContents: "Содержание",
     printBtn: "Печать / PDF", printSheet: "Рабочий лист", printKey: "Ответы", printName: "Имя", printDate: "Дата", printHint: "В окне печати выберите «Сохранить как PDF», чтобы получить файл.",
     bookTitle: "Записаться на урок с Аминой", bookSub: "Хотите поговорить по-русски с преподавателем? Запишитесь на личный урок.", bookBtn: "Записаться"
   });
@@ -1916,7 +1916,7 @@
     var decks = lv === "CASES" ? [] : levelDecks(lv);
     var title = lv === "CASES" ? s.navCases : lv + " · " + tr(LEVEL_NAMES[lv]);
     var opt = function (k, label) { return '<label class="bk-opt"><input type="checkbox" data-bo="' + k + '"' + (o[k] ? " checked" : "") + '> ' + esc(label) + '</label>'; };
-    var html = '<div class="no-print"><a class="back" href="' + (lv === "CASES" ? "#/cases" : "#/theory/level/" + lv) + '">← ' + esc(s.navTheory) + '</a><div class="panel print-bar"><div><b>📥 ' + esc(s.bookTitle) + " · " + esc(title) + '</b><div class="bk-opts">' +
+    var html = '<div class="no-print"><a class="back" href="' + (lv === "CASES" ? "#/cases" : "#/theory/level/" + lv) + '">← ' + esc(s.navTheory) + '</a><div class="panel print-bar"><div><b>📥 ' + esc(s.lvlBookTitle) + " · " + esc(title) + '</b><div class="bk-opts">' +
       opt("theory", s.navTheory) + opt("ex", s.printSheet) + opt("key", s.printKey) + (decks.length ? opt("words", s.bookWords) : "") + '</div><small class="muted">' + esc(s.printHint) + '</small></div><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>';
     html += '<article class="book"><section class="bk-cover"><div class="bk-brand">Russian with Amina</div><h1>' + esc(title) + '</h1><p>' + esc(s.bookCover) + '</p>' +
       '<div class="ws-meta">' + esc(s.printName) + ': ______________________</div><h2>' + esc(s.bookContents) + '</h2><ol class="bk-toc">' +
@@ -2052,7 +2052,7 @@
 
     var lt = levelTopics(state.level);
     html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) +
-      '</p></div><div class="btn-row"><a class="btn ghost" href="#/book/' + state.level + '">📥 ' + esc(s.bookBtn) + '</a><button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div></div><div class="grid">';
+      '</p></div><div class="btn-row"><a class="btn ghost" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a><button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div></div><div class="grid">';
     lt.forEach(function (t) {
       var b = best(t.id);
       var col = colorOf(t);
@@ -2091,7 +2091,6 @@
       html += '<button class="btn" id="startBtn">' + (doneToday ? "↻ " + esc(s.repeatToday) : "▶ " + esc(s.start)) + '</button>';
     }
     html += '<a class="btn ghost" href="#/theory/' + t.id + '">📖 ' + esc(s.readTheory) + '</a>';
-    if (!t.isCards) html += '<a class="btn ghost" href="#/print/' + t.id + '">🖨 ' + esc(s.printSheet) + '</a>';
     html += "</div></div>";
     h(html);
     document.getElementById("startBtn").onclick = function () {
@@ -2116,7 +2115,7 @@
     var html = '<section class="hero hero-small"><div><h1>📖 ' + esc(s.theoryTitle) + '</h1><p>' + esc(s.theorySub) + '</p></div></section>' +
       '<h2 class="section-title">' + esc(s.chooseLevel) + '</h2>' + levelTabs("#/theory/level/");
     var lt = topics.filter(function (t) { return t.level === state.level && (!t.isCards || RWA.theory[t.id]); });
-    html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) + '</p></div><a class="btn light" href="#/book/' + state.level + '">📥 ' + esc(s.bookBtn) + '</a></div><div class="grid">';
+    html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) + '</p></div><a class="btn light" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a></div><div class="grid">';
     lt.forEach(function (t) {
       var col = colorOf(t);
       html += '<a class="card' + (col ? " case-card c-" + col : "") + '" href="#/theory/' + t.id + '"><div class="icon">' + t.icon + '</div><h3>' + esc(tr(t.title)) + '</h3>' +
@@ -2136,7 +2135,7 @@
     if (t.isCards) {
       html += "<h3>" + esc(s.words) + "</h3>" + TBL([esc(s.ru), esc(s.en), esc(s.example)], t.items.map(function (c) { return ['<b class="w">' + esc(c.f) + "</b>", esc(c.b), c.x ? esc(c.x) + '<br><small class="muted">' + esc(c.xe) + "</small>" : ""]; }));
     }
-    html += '<div class="th-foot no-print"><a class="btn" href="' + (t.isCards ? "#/cards/" : "#/topic/") + t.id + '">' + (t.isCards ? "🃏 " : "✏️ ") + esc(s.practiceThis) + ' →</a><button class="btn light" data-print>🖨 ' + esc(s.printBtn) + '</button></div></article>';
+    html += '<div class="th-foot no-print"><a class="btn" href="' + (t.isCards ? "#/cards/" : "#/topic/") + t.id + '">' + (t.isCards ? "🃏 " : "✏️ ") + esc(s.practiceThis) + ' →</a></div></article>';
     h(html);
   }
 
@@ -2149,7 +2148,7 @@
         '<div class="bar"><i style="width:' + b + '%"></i></div><div class="btn-row"><a class="btn small" href="#/theory/' + t.id + '">📖 ' + esc(s.theoryBtn) + '</a>' +
         '<a class="btn light small" href="#/topic/' + t.id + '">✏️ ' + esc(s.practiceBtn) + (b ? " · " + b + "%" : "") + '</a></div></div>';
     }
-    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p><a class="btn light small" href="#/book/CASES">📥 ' + esc(s.bookBtn) + '</a>' +
+    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p><a class="btn light small" href="#/book/CASES">📥 ' + esc(s.lvlBookBtn) + '</a>' +
       '<div class="rainbow"><span class="nom">кто? что?</span><span class="gen">кого? чего?</span><span class="dat">кому? чему?</span><span class="acc">кого? что?</span><span class="ins">кем? чем?</span><span class="pre">о ком? о чём?</span></div></div></section>';
     html += '<h2 class="section-title">⭐ ' + esc(s.casesStart) + '</h2><div class="case-grid one">' + big(byId["case-overview"]) + '</div>';
     html += '<h2 class="section-title">' + esc(s.casesSix) + '</h2><div class="case-grid">';
