@@ -1422,6 +1422,7 @@
     cwTitle: "Crossword", cwSub: "Fill in the crossword with Russian words from your flashcards.", cwAcross: "Across", cwDown: "Down", cwCheck: "Check", cwShow: "Show answers", cwNew: "New crossword",
     cwSolved: "Solved {a} of {b} words", cwFew: "Not enough words for a crossword at this level.",
     culTitle: "Culture", culSub: "Short stories about Russian life, traditions, food and books — in simple English with key Russian words.", culWords: "Key words", culAll: "All articles",
+    bookBtn: "Whole level (PDF)", bookTitle: "Whole level", bookWords: "Word lists", bookCover: "Theory and exercises for the whole level.", bookContents: "Contents",
     printBtn: "Print / PDF", printSheet: "Worksheet", printKey: "Answer key", printName: "Name", printDate: "Date", printHint: "In the print window choose “Save as PDF” to get a file.",
     bookTitle: "Book a lesson with Amina", bookSub: "Want to speak Russian with a teacher? Book a personal lesson.", bookBtn: "Book a lesson"
   });
@@ -1446,6 +1447,7 @@
     cwTitle: "Кроссворд", cwSub: "Заполните кроссворд русскими словами из ваших карточек.", cwAcross: "По горизонтали", cwDown: "По вертикали", cwCheck: "Проверить", cwShow: "Показать ответы", cwNew: "Новый кроссворд",
     cwSolved: "Разгадано {a} из {b} слов", cwFew: "Для кроссворда на этом уровне мало слов.",
     culTitle: "Культура", culSub: "Короткие рассказы о русской жизни, традициях, еде и книгах — на простом английском с ключевыми русскими словами.", culWords: "Ключевые слова", culAll: "Все статьи",
+    bookBtn: "Весь уровень (PDF)", bookTitle: "Весь уровень", bookWords: "Списки слов", bookCover: "Теория и упражнения всего уровня.", bookContents: "Содержание",
     printBtn: "Печать / PDF", printSheet: "Рабочий лист", printKey: "Ответы", printName: "Имя", printDate: "Дата", printHint: "В окне печати выберите «Сохранить как PDF», чтобы получить файл.",
     bookTitle: "Записаться на урок с Аминой", bookSub: "Хотите поговорить по-русски с преподавателем? Запишитесь на личный урок.", bookBtn: "Записаться"
   });
@@ -1893,6 +1895,49 @@
 
   /* ---------- 8. printing ---------- */
   document.addEventListener("click", function (e) { if (e.target.closest("[data-print]")) window.print(); });
+  /* worksheet pieces reused by the single sheet and the level book */
+  function wsRows(t) {
+    var letters = "abcdef", items = t.items.filter(function (it) { return it.t === "mc" || it.t === "in" || it.t === "order"; });
+    return {
+      items: items,
+      ex: items.map(function (it) {
+        if (it.t === "order") return '<li><span class="ws-q">' + shuffle(it.s.replace(/[.!?,]/g, "").split(/\s+/)).map(esc).join(" / ") + '</span>' + (it.tr ? ' <small class="muted">(' + esc(it.tr) + ')</small>' : "") + '<div class="ws-line"></div></li>';
+        var q = '<li><span class="ws-q">' + esc(it.q).replace(/___/g, '<span class="ws-gap"></span>') + '</span>';
+        if (it.t === "mc") q += '<div class="ws-opts">' + shuffle(it.o.slice()).map(function (o, j) { return '<span>' + letters[j] + ') ' + esc(o) + '</span>'; }).join("") + '</div>';
+        else if (it.q.indexOf("___") < 0) q += '<div class="ws-line"></div>';
+        return q + '</li>';
+      }).join(""),
+      key: items.map(function (it) { return '<li>' + esc(it.t === "order" ? it.s : it.t === "mc" ? it.o[0] : [].concat(it.a)[0]) + '</li>'; }).join("")
+    };
+  }
+  function renderBook(lv) {
+    var s = L(), o = Store.get("bookOpts2", { theory: true, ex: true, key: false, words: false });
+    var list = lv === "CASES" ? topics.filter(isCaseSec) : levelTopics(lv);
+    var decks = lv === "CASES" ? [] : levelDecks(lv);
+    var title = lv === "CASES" ? s.navCases : lv + " · " + tr(LEVEL_NAMES[lv]);
+    var opt = function (k, label) { return '<label class="bk-opt"><input type="checkbox" data-bo="' + k + '"' + (o[k] ? " checked" : "") + '> ' + esc(label) + '</label>'; };
+    var html = '<div class="no-print"><a class="back" href="' + (lv === "CASES" ? "#/cases" : "#/theory/level/" + lv) + '">← ' + esc(s.navTheory) + '</a><div class="panel print-bar"><div><b>📥 ' + esc(s.bookTitle) + " · " + esc(title) + '</b><div class="bk-opts">' +
+      opt("theory", s.navTheory) + opt("ex", s.printSheet) + opt("key", s.printKey) + (decks.length ? opt("words", s.bookWords) : "") + '</div><small class="muted">' + esc(s.printHint) + '</small></div><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>';
+    html += '<article class="book"><section class="bk-cover"><div class="bk-brand">Russian with Amina</div><h1>' + esc(title) + '</h1><p>' + esc(s.bookCover) + '</p>' +
+      '<div class="ws-meta">' + esc(s.printName) + ': ______________________</div><h2>' + esc(s.bookContents) + '</h2><ol class="bk-toc">' +
+      list.map(function (t) { return '<li>' + t.icon + " " + esc(tr(t.title)) + '</li>'; }).join("") + (o.words && decks.length ? '<li>🃏 ' + esc(s.bookWords) + '</li>' : "") + (o.key && o.ex ? '<li>✅ ' + esc(s.printKey) + '</li>' : "") + '</ol></section>';
+    var keys = "";
+    list.forEach(function (t, i) {
+      var w = wsRows(t);
+      html += '<section class="bk-topic"><header class="bk-h"><small>' + (i + 1) + " · " + esc(lv === "CASES" ? s.navCases : lv) + '</small><h1>' + t.icon + " " + esc(tr(t.title)) + '</h1></header>';
+      if (o.theory) html += '<div class="th bk-th"><div class="box short"><span>✨</span><div><b>' + esc(s.inShort) + ':</b> ' + esc(tr(t.tip)) + '</div></div>' + (RWA.theory[t.id] || "") + '</div>';
+      if (o.ex && w.items.length) html += '<div class="bk-ex"><h3>✏️ ' + esc(s.printSheet) + (t.ins ? ' — <span class="ws-ins">' + esc(tr(t.ins)) + '</span>' : "") + '</h3><ol class="ws-list">' + w.ex + '</ol></div>';
+      html += '</section>';
+      if (o.key && o.ex && w.items.length) keys += '<div class="bk-key-t"><h3>' + (i + 1) + ". " + esc(tr(t.title)) + '</h3><ol>' + w.key + '</ol></div>';
+    });
+    if (o.words && decks.length) html += '<section class="bk-topic"><header class="bk-h"><h1>🃏 ' + esc(s.bookWords) + '</h1></header>' + decks.map(function (t) {
+      return '<div class="bk-deck"><h3>' + t.icon + " " + esc(tr(t.title)) + '</h3><table class="tt"><tbody>' + t.items.map(function (c) { return '<tr><td><b>' + esc(c.f) + '</b></td><td>' + esc(c.b) + '</td></tr>'; }).join("") + '</tbody></table></div>';
+    }).join("") + '</section>';
+    if (keys) html += '<section class="bk-topic bk-keys"><header class="bk-h"><h1>✅ ' + esc(s.printKey) + '</h1></header><div class="bk-key-cols">' + keys + '</div></section>';
+    h(html + '</article>');
+    app.querySelectorAll("[data-bo]").forEach(function (c) { c.onchange = function () { o[c.dataset.bo] = c.checked; Store.set("bookOpts2", o); renderBook(lv); }; });
+    /* the option is saved under a new key so everyone starts without answers */
+  }
   function renderWorksheet(t) {
     var s = L(), items = t.items.filter(function (it) { return it.t === "mc" || it.t === "in" || it.t === "order"; });
     var letters = "abcdef";
@@ -1904,10 +1949,11 @@
       return q + '</li>';
     };
     var key = items.map(function (it, i) { return '<li>' + esc(it.t === "order" ? it.s : it.t === "mc" ? it.o[0] : [].concat(it.a)[0]) + (it.en && it.t !== "order" ? ' <small>— ' + esc(it.en) + '</small>' : "") + '</li>'; }).join("");
-    h('<div class="no-print"><a class="back" href="#/topic/' + t.id + '">← ' + esc(tr(t.title)) + '</a><div class="panel print-bar"><span>' + esc(s.printHint) + '</span><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>' +
+    h('<div class="no-print"><a class="back" href="#/topic/' + t.id + '">← ' + esc(tr(t.title)) + '</a><div class="panel print-bar"><div><label class="bk-opt"><input type="checkbox" id="wsKeyOpt"' + (Store.get("wsKey", false) ? " checked" : "") + '> ' + esc(s.printKey) + '</label><br><small class="muted">' + esc(s.printHint) + '</small></div><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>' +
       '<article class="worksheet"><header><div><small>Russian with Amina · ' + t.level + '</small><h1>' + t.icon + " " + esc(tr(t.title)) + '</h1></div><div class="ws-meta">' + esc(s.printName) + ': ________________<br>' + esc(s.printDate) + ': ____________</div></header>' +
       (t.ins ? '<p class="ws-ins">' + esc(tr(t.ins)) + '</p>' : "") + '<ol class="ws-list">' + items.map(row).join("") + '</ol>' +
-      '<section class="ws-key"><h2>✅ ' + esc(s.printKey) + '</h2><ol>' + key + '</ol></section></article>');
+      (Store.get("wsKey", false) ? '<section class="ws-key"><h2>✅ ' + esc(s.printKey) + '</h2><ol>' + key + '</ol></section>' : "") + '</article>');
+    var wk = document.getElementById("wsKeyOpt"); if (wk) wk.onchange = function () { Store.set("wsKey", wk.checked); renderWorksheet(t); };
   }
 
   /* ---------- routing ---------- */
@@ -1943,6 +1989,7 @@
     if (parts[0] === "send") return routeSend(parts);
     if (parts[0] === "culture") { var ca = (RWA.CULTURE || []).filter(function (a) { return a.id === parts[1]; })[0]; return ca ? renderCulture(ca) : renderCultureHome(); }
     if (parts[0] === "print" && byId[parts[1]] && !byId[parts[1]].isCards) return renderWorksheet(byId[parts[1]]);
+    if (parts[0] === "book" && (LEVELS.indexOf(parts[1]) > -1 || parts[1] === "CASES")) return renderBook(parts[1]);
     if (parts[0] === "trainers") return routeTrainers(parts);
     if (parts[0] === "tests") {
       if (LEVELS.indexOf(parts[1]) > -1 && (RWA.tests || {})[parts[1]]) return parts[2] === "run" ? renderTestRun(parts[1]) : renderTestIntro(parts[1]);
@@ -2005,7 +2052,7 @@
 
     var lt = levelTopics(state.level);
     html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) +
-      '</p></div><button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div><div class="grid">';
+      '</p></div><div class="btn-row"><a class="btn ghost" href="#/book/' + state.level + '">📥 ' + esc(s.bookBtn) + '</a><button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div></div><div class="grid">';
     lt.forEach(function (t) {
       var b = best(t.id);
       var col = colorOf(t);
@@ -2069,7 +2116,7 @@
     var html = '<section class="hero hero-small"><div><h1>📖 ' + esc(s.theoryTitle) + '</h1><p>' + esc(s.theorySub) + '</p></div></section>' +
       '<h2 class="section-title">' + esc(s.chooseLevel) + '</h2>' + levelTabs("#/theory/level/");
     var lt = topics.filter(function (t) { return t.level === state.level && (!t.isCards || RWA.theory[t.id]); });
-    html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) + '</p></div></div><div class="grid">';
+    html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) + '</p></div><a class="btn light" href="#/book/' + state.level + '">📥 ' + esc(s.bookBtn) + '</a></div><div class="grid">';
     lt.forEach(function (t) {
       var col = colorOf(t);
       html += '<a class="card' + (col ? " case-card c-" + col : "") + '" href="#/theory/' + t.id + '"><div class="icon">' + t.icon + '</div><h3>' + esc(tr(t.title)) + '</h3>' +
@@ -2102,7 +2149,7 @@
         '<div class="bar"><i style="width:' + b + '%"></i></div><div class="btn-row"><a class="btn small" href="#/theory/' + t.id + '">📖 ' + esc(s.theoryBtn) + '</a>' +
         '<a class="btn light small" href="#/topic/' + t.id + '">✏️ ' + esc(s.practiceBtn) + (b ? " · " + b + "%" : "") + '</a></div></div>';
     }
-    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p>' +
+    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p><a class="btn light small" href="#/book/CASES">📥 ' + esc(s.bookBtn) + '</a>' +
       '<div class="rainbow"><span class="nom">кто? что?</span><span class="gen">кого? чего?</span><span class="dat">кому? чему?</span><span class="acc">кого? что?</span><span class="ins">кем? чем?</span><span class="pre">о ком? о чём?</span></div></div></section>';
     html += '<h2 class="section-title">⭐ ' + esc(s.casesStart) + '</h2><div class="case-grid one">' + big(byId["case-overview"]) + '</div>';
     html += '<h2 class="section-title">' + esc(s.casesSix) + '</h2><div class="case-grid">';
