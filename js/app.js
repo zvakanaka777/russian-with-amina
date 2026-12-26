@@ -278,6 +278,47 @@
     return Math.round(ts.reduce(function (s, t) { return s + best(t.id); }, 0) / ts.length);
   }
   function h(html) { app.innerHTML = html; window.scrollTo(0, 0); }
+  /* Amina's avatar with a mood for result, empty and waiting screens */
+  function avState(mood, cls) { return window.RWA_AVATAR ? '<div class="av-state ' + (cls || "") + '">' + RWA_AVATAR({ crop: "bust", mood: mood }) + '</div>' : ""; }
+  function moodFor(pct) { return pct >= 90 ? "cheer" : pct >= 60 ? "happy" : "think"; }
+
+  /* ---------- calmer look: remove decorative emoji from menus, buttons, headings and labels ----------
+     Topic icons, the 🔊 buttons, the streak/XP chip and the avatar are kept. */
+  var EMO = /(?:[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}\u{3297}\u{3299}]\uFE0F?\u20E3?(?:\u200D[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?)*)[ \u00A0]?/gu;
+  var EMO_IN = ".mainnav a, .btn, .tag, h1, h2, h3, h4, .section-title, .tp-tabs a, .kb-toggle, .bk-opt, summary, .best, .day-badge, .level-head p, .tip, .box.short, .ann, .feedback, .pl-banner, .goal-box, .review-box, .book-box, .ws-foot, .tr-prog, .wotd-label, label, .opt, .dlg-opt, th, .meta, .back, .hw-items, .tp-stats, .small, .muted, .work-top, .work-reply, .tr-end, .score";
+  var EMO_KEEP = ".icon, .say, .stats-chip, .rwa-avatar, .s-ic, .cul-words, .rv-ic, .b-ic, .bubble, textarea, input, .cw-grid, .buddy, .pl-banner > span, .tcard, .ex, .tt td";
+  /* topic icons: emoji → one consistent set of line icons (data/icons.js) */
+  function iconize(root) {
+    var els = [];
+    if (root.matches && root.matches(".icon, .s-ic, .cb-icon")) els.push(root);
+    root.querySelectorAll && root.querySelectorAll(".icon, .s-ic, .cb-icon").forEach(function (e) { els.push(e); });
+    els.forEach(function (el) {
+      if (el.dataset.ic || el.children.length) return;
+      var k = el.textContent.trim(), path = (RWA.ICONS || {})[k], letter = (RWA.ICON_LETTERS || {})[k];
+      if (letter) { el.dataset.ic = "1"; el.classList.add("ic-letter"); el.textContent = letter; return; }
+      if (!path) return;
+      el.dataset.ic = "1";
+      el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+    });
+  }
+  function deEmoji(root) {
+    if (!root || !root.querySelectorAll) return;
+    iconize(root);
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+    while ((n = w.nextNode())) list.push(n);
+    list.forEach(function (t) {
+      var el = t.parentElement; if (!el || !EMO.test(t.nodeValue)) { EMO.lastIndex = 0; return; }
+      EMO.lastIndex = 0;
+      if (!el.closest(EMO_IN) || el.closest(EMO_KEEP)) return;
+      var v = t.nodeValue.replace(EMO, "");
+      if (!v.trim() && !t.previousSibling && !t.nextSibling) return; /* an emoji-only button stays */
+      t.nodeValue = v;
+    });
+  }
+  if (window.MutationObserver) new MutationObserver(function (ms) {
+    ms.forEach(function (m) { m.addedNodes.forEach(function (nd) { if (nd.nodeType === 1) deEmoji(nd); else if (nd.nodeType === 3 && nd.parentElement) deEmoji(nd.parentElement); }); });
+  }).observe(document.body, { childList: true, subtree: true });
+  deEmoji(document.body);
 
   /* ---------- header ---------- */
   function renderHeader() {
@@ -339,6 +380,8 @@
   var CFG = window.RWA_CONFIG || {};
   var ACC = { on: !!(CFG.supabaseUrl && CFG.supabaseKey), sb: null, user: null, profile: null, ready: false, recovery: false, msg: "" };
   function isTeacher() { return !!(ACC.profile && ACC.profile.role === "teacher"); }
+  /* downloading whole levels as PDF is only for the teacher */
+  function canBook() { return ACC.on ? isTeacher() : Store.get("teacher", false); }
   function unlockAll() { return ACC.on ? isTeacher() && Store.get("teacher", false) : Store.get("teacher", false); }
   function syncedKeys() {
     var out = [];
@@ -620,7 +663,7 @@
     var list = T.students.filter(function (st) { return !filter || (filter === "none" ? !st.group_id : st.group_id === filter); });
     var html = '<div class="tp-head"><h2>🎓 ' + esc(s.tpStudents) + ' <span class="muted">(' + list.length + ')</span></h2><label class="tp-filter">' + esc(s.tpGroup) + ': <select id="tpFilter"><option value="">' + esc(s.tpAllGroups) + '</option>' +
       groupOptions(filter, false) + '<option value="none"' + (filter === "none" ? " selected" : "") + '>' + esc(s.tpNoGroup) + '</option></select></label></div>';
-    if (!list.length) html += '<p class="muted">' + esc(s.tpNoStudents) + '</p>';
+    if (!list.length) html += '<div class="empty">' + avState("think", "empty-av") + '<p class="muted">' + esc(s.tpNoStudents) + '</p></div>';
     html += '<div class="tp-students">' + list.map(function (st) {
       var d = studentData(st), pr = d.progress, kn = d.known, ts = d.tests;
       var words = Object.keys(kn).reduce(function (a, k) { return a + (kn[k] || []).length; }, 0);
@@ -1009,7 +1052,7 @@
     var bestAll = Store.get("trainerBest", {}), key = kind + ":" + state.level;
     if (bestAll[key] == null || pct > bestAll[key]) { bestAll[key] = pct; Store.set("trainerBest", bestAll); }
     checkBadges();
-    var html = trHead(kind) + '<div class="panel center tr-result"><div class="big">' + (pct >= 80 ? "🎉" : pct >= 50 ? "👍" : "💪") + '</div><h2>' + esc(s.trDone) + '</h2>' +
+    var html = trHead(kind) + '<div class="panel center tr-result">' + avState(moodFor(pct), "res-av") + '<h2>' + esc(s.trDone) + '</h2>' +
       '<p class="score">' + esc(s.trScore) + ": <b>" + ok + " / " + total + '</b> (' + pct + '%)</p>' + (extra || "") +
       '<div class="btn-row center"><button class="btn" id="trAgain">🔁 ' + esc(s.trAgain) + '</button><a class="btn light" href="#/trainers/level/' + state.level + '">' + esc(s.trBack) + '</a></div></div>';
     h(html);
@@ -1482,7 +1525,7 @@
     var s = L(), due = srsDue(), all = srsAll();
     if (!all.length) return "";
     var next = all.filter(function (x) { return x.e.d > Date.now(); }).sort(function (a, b) { return a.e.d - b.e.d; })[0];
-    return '<div class="review-box' + (due.length ? " due" : "") + '"><div class="rv-ic">🔁</div><div class="rv-t"><b>' + esc(s.revTitle) + '</b><span>' +
+    return '<div class="review-box' + (due.length ? " due" : "") + '">' + (due.length ? '<div class="rv-ic">🔁</div>' : avState("happy", "rv-av")) + '<div class="rv-t"><b>' + esc(s.revTitle) + '</b><span>' +
       esc(due.length ? s.revDue.replace("{n}", due.length) : s.revNone + (next ? " · " + s.revNext.replace("{d}", fmtDate(next.e.d)) : "")) + '</span></div>' +
       (due.length ? '<a class="btn" href="#/cards/review">' + esc(s.revStart) + ' →</a>' : "") + '</div>';
   }
@@ -1509,7 +1552,7 @@
   }
   function goalBlock() {
     var s = L(), g = Store.get("goal", 50), x = xpToday(), p = Math.min(100, Math.round(x / g * 100));
-    return '<div class="goal-box' + (x >= g ? " done" : "") + '"><div class="goal-ring" style="background:conic-gradient(var(--blue-600) ' + p + '%, var(--blue-100) 0)"><div>' + (x >= g ? "🎯" : p + "%") + '</div></div>' +
+    return '<div class="goal-box' + (x >= g ? " done" : "") + '"><div class="goal-ring" style="background:conic-gradient(var(--coral) ' + p + '%, var(--coral-100) 0)"><div>' + (x >= g ? "🎯" : p + "%") + '</div></div>' +
       '<div><b>' + esc(s.goalTitle) + '</b><span>' + x + " / " + g + " " + esc(s.goalXp) + '</span></div><a class="linkbtn" href="#/me">⚙︎</a></div>';
   }
   function goalPicker() {
@@ -1571,7 +1614,7 @@
     if (PL.passed === LEVELS.length - 1) lv = "C2";
     Store.set("placement", { level: lv, passed: passedLv, at: Date.now() });
     award(true, 30);
-    h('<div class="panel center tr-result"><div class="big">🧭</div><h2>' + esc(s.plResult) + ': <span class="pl-big">' + lv + '</span></h2>' +
+    h('<div class="panel center tr-result">' + avState("cheer", "res-av") + '<h2>' + esc(s.plResult) + ': <span class="pl-big">' + lv + '</span></h2>' +
       '<p class="muted">' + esc(tr(LEVEL_NAMES[lv])) + '</p>' + (passedLv ? '<p class="muted small">' + esc(s.plExplain.replace("{lv}", passedLv)) + '</p>' : "") +
       '<div class="btn-row center"><a class="btn" id="plLevel" href="#/level/' + lv + '">' + esc(passedLv ? s.plGoLevel.replace("{lv}", lv) : s.plStartA1) + ' →</a><a class="btn light" href="#/placement">🔁 ' + esc(s.plRetake) + '</a></div></div>');
     PL = null;
@@ -1634,7 +1677,7 @@
       if (!document.getElementById("myWork")) return;
       box.innerHTML = '<details class="panel my-work"' + (list.some(function (w) { return w.reply && !w.seen; }) ? " open" : "") + '><summary><h2>📂 ' + esc(s.sendMine) + ' <span class="muted">(' + list.length + ')</span>' +
         (list.some(function (w) { return w.reply && !w.seen; }) ? ' <b class="dot"></b>' : "") + '</h2></summary>' +
-        (list.length ? list.map(function (w) { return workItem(w, false); }).join("") : '<p class="muted">' + esc(s.sendNone) + '</p>') + '</details>';
+        (list.length ? list.map(function (w) { return workItem(w, false); }).join("") : '<div class="empty">' + avState("think", "empty-av") + '<p class="muted">' + esc(s.sendNone) + '</p></div>') + '</details>';
       wireAudio(box);
       box.querySelectorAll("[data-delwork]").forEach(function (b) {
         b.onclick = function () {
@@ -1737,7 +1780,7 @@
           return '<div class="tp-work"><div class="tp-s-head"><b>' + esc(names[w.student_id] || "—") + '</b>' + (w.reply ? '<span class="tag ok">✓ ' + esc(s.tpReplied) + '</span>' : "") + '</div>' + workItem(w, true) +
             '<textarea class="fb-in" data-replyfor="' + w.id + '" placeholder="' + esc(s.tpReplyPh) + '">' + esc(w.reply || "") + '</textarea>' +
             '<div class="btn-row"><button class="btn small" data-reply="' + w.id + '">' + esc(s.tpReplySend) + '</button><button class="btn small ghost danger" data-delw="' + w.id + '" data-path="' + esc(w.audio_path || "") + '">🗑 ' + esc(s.tpDelete) + '</button></div></div>';
-        }).join("") : '<p class="muted">' + esc(s.tpWorksNone) + '</p>');
+        }).join("") : '<div class="empty">' + avState("happy", "empty-av") + '<p class="muted">' + esc(s.tpWorksNone) + '</p></div>');
       wireAudio(body);
       document.getElementById("tpOnlyNew").onchange = function () { Store.set("tpOnlyNew", this.checked); tpWorks(body, T, redo); };
       body.querySelectorAll("[data-reply]").forEach(function (b) {
@@ -1968,7 +2011,7 @@
     if (typeof stopRec === "function") stopRec();
     if (ACC.on) {
       if (!ACC.sb) return h('<div class="panel center"><h2>⚠️</h2><p>' + esc(L().eNet) + '</p></div>');
-      if (!ACC.ready) return h('<div class="panel center muted">' + esc(L().aLoading) + '</div>');
+      if (!ACC.ready) return h('<div class="panel center muted">' + avState("think", "load-av") + esc(L().aLoading) + '</div>');
       if (ACC.recovery) return renderAuth("newpass");
       if (!ACC.user) {
         if (parts[0] === "signup" || parts[0] === "forgot") return renderAuth(parts[0]);
@@ -1989,7 +2032,7 @@
     if (parts[0] === "send") return routeSend(parts);
     if (parts[0] === "culture") { var ca = (RWA.CULTURE || []).filter(function (a) { return a.id === parts[1]; })[0]; return ca ? renderCulture(ca) : renderCultureHome(); }
     if (parts[0] === "print" && byId[parts[1]] && !byId[parts[1]].isCards) return renderWorksheet(byId[parts[1]]);
-    if (parts[0] === "book" && (LEVELS.indexOf(parts[1]) > -1 || parts[1] === "CASES")) return renderBook(parts[1]);
+    if (parts[0] === "book" && canBook() && (LEVELS.indexOf(parts[1]) > -1 || parts[1] === "CASES")) return renderBook(parts[1]);
     if (parts[0] === "trainers") return routeTrainers(parts);
     if (parts[0] === "tests") {
       if (LEVELS.indexOf(parts[1]) > -1 && (RWA.tests || {})[parts[1]]) return parts[2] === "run" ? renderTestRun(parts[1]) : renderTestIntro(parts[1]);
@@ -2052,7 +2095,7 @@
 
     var lt = levelTopics(state.level);
     html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) +
-      '</p></div><div class="btn-row"><a class="btn ghost" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a><button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div></div><div class="grid">';
+      '</p></div><div class="btn-row">' + (canBook() ? '<a class="btn ghost" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a>' : "") + '<button class="btn light" id="mixedBtn">🎲 ' + esc(s.mixed) + '</button></div></div><div class="grid">';
     lt.forEach(function (t) {
       var b = best(t.id);
       var col = colorOf(t);
@@ -2115,7 +2158,7 @@
     var html = '<section class="hero hero-small"><div><h1>📖 ' + esc(s.theoryTitle) + '</h1><p>' + esc(s.theorySub) + '</p></div></section>' +
       '<h2 class="section-title">' + esc(s.chooseLevel) + '</h2>' + levelTabs("#/theory/level/");
     var lt = topics.filter(function (t) { return t.level === state.level && (!t.isCards || RWA.theory[t.id]); });
-    html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) + '</p></div><a class="btn light" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a></div><div class="grid">';
+    html += '<div class="level-head"><div><h2>' + state.level + " · " + esc(tr(LEVEL_NAMES[state.level])) + '</h2><p>' + lt.length + " " + esc(s.topics) + '</p></div>' + (canBook() ? '<a class="btn light" href="#/book/' + state.level + '">📥 ' + esc(s.lvlBookBtn) + '</a>' : "") + '</div><div class="grid">';
     lt.forEach(function (t) {
       var col = colorOf(t);
       html += '<a class="card' + (col ? " case-card c-" + col : "") + '" href="#/theory/' + t.id + '"><div class="icon">' + t.icon + '</div><h3>' + esc(tr(t.title)) + '</h3>' +
@@ -2148,7 +2191,7 @@
         '<div class="bar"><i style="width:' + b + '%"></i></div><div class="btn-row"><a class="btn small" href="#/theory/' + t.id + '">📖 ' + esc(s.theoryBtn) + '</a>' +
         '<a class="btn light small" href="#/topic/' + t.id + '">✏️ ' + esc(s.practiceBtn) + (b ? " · " + b + "%" : "") + '</a></div></div>';
     }
-    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p><a class="btn light small" href="#/book/CASES">📥 ' + esc(s.lvlBookBtn) + '</a>' +
+    var html = '<section class="hero hero-small hero-cases"><div><h1>🎨 ' + esc(s.casesTitle) + '</h1><p>' + esc(s.casesSub) + '</p>' + (canBook() ? '<a class="btn light small" href="#/book/CASES">📥 ' + esc(s.lvlBookBtn) + '</a>' : "") +
       '<div class="rainbow"><span class="nom">кто? что?</span><span class="gen">кого? чего?</span><span class="dat">кому? чему?</span><span class="acc">кого? что?</span><span class="ins">кем? чем?</span><span class="pre">о ком? о чём?</span></div></div></section>';
     html += '<h2 class="section-title">⭐ ' + esc(s.casesStart) + '</h2><div class="case-grid one">' + big(byId["case-overview"]) + '</div>';
     html += '<h2 class="section-title">' + esc(s.casesSix) + '</h2><div class="case-grid">';
@@ -2383,7 +2426,7 @@
     var title = s.resultTitles[pct < 50 ? 0 : pct < 75 ? 1 : pct < 95 ? 2 : 3];
     var justDone = r.topicId && r.setN ? markDone(r.topicId, r.setN) : false;
     Buddy.say(justDone ? s.comeBack : s.buddyDone, true, 5000);
-    var html = '<div class="panel result"><div class="ring" style="background:conic-gradient(var(--blue-600) ' + pct + '%, var(--blue-100) 0)"><div>' + pct + '%</div></div>' +
+    var html = '<div class="panel result"><div class="res-top">' + avState(moodFor(pct), "res-av") + '<div class="ring" style="background:conic-gradient(' + (pct >= 90 ? "var(--coral)" : "var(--blue-600)") + ' ' + pct + '%, var(--blue-100) 0)"><div>' + pct + '%</div></div></div>' +
       '<h2>' + esc(title) + (state.name ? ", " + esc(state.name) : "") + '!</h2><p>' + esc(s.resultText.replace("{s}", r.score).replace("{t}", r.qs.length)) + '</p>' +
       '<div class="btn-row"><button class="btn" id="againBtn">↻ ' + esc(s.again) + '</button><button class="btn light" id="backBtn">' + esc(s.toTopics) + '</button></div>';
     if (r.mistakes.length) {
@@ -2526,7 +2569,7 @@
   function renderFlash() {
     var r = state.run, s = L(), t = r.topic;
     if (!r.deck.length) {
-      h('<div class="panel center"><div class="ring" style="background:conic-gradient(var(--blue-600) 100%, var(--blue-100) 0)"><div>🎉</div></div><h2>' + esc(!t.src && knownOf(t).length >= t.items.length ? s.deckDone : s.cardsDone) +
+      h('<div class="panel center">' + avState("cheer", "res-av") + '<h2>' + esc(!t.src && knownOf(t).length >= t.items.length ? s.deckDone : s.cardsDone) +
         '</h2><div class="btn-row" style="justify-content:center;margin-top:16px"><button class="btn" id="restartBtn">↻ ' + esc(s.restart) +
         '</button><button class="btn light" id="quizBtn">✏️ ' + esc(s.cardQuiz) + '</button><button class="btn ghost" id="backBtn">' + esc(s.allDecks) + '</button></div></div>');
       document.getElementById("restartBtn").onclick = function () {
@@ -2613,7 +2656,7 @@
   }
   function renderLocked(back) {
     var s = L();
-    h('<a class="back" href="' + back + '">← ' + esc(s.rBack) + '</a><div class="panel center"><div style="font-size:3rem">🔒</div><h2>' + esc(s.lockedTitle) + '</h2><p class="muted">' + esc(s.lockedSub) +
+    h('<a class="back" href="' + back + '">← ' + esc(s.rBack) + '</a><div class="panel center">' + avState("think", "res-av") + '<h2>' + esc(s.lockedTitle) + '</h2><p class="muted">' + esc(s.lockedSub) +
       '</p><a class="btn" href="' + back + '">' + esc(s.rBack) + '</a></div>');
   }
 
@@ -3000,7 +3043,7 @@
     });
     var pct = Math.round(got / max * 100), pass = pct >= 66, all = testBest();
     if (!run.saved) { all[lv] = Math.max(all[lv] || 0, pct); Store.set("tests", all); run.saved = true; run.finished = true; saveRun(run); }
-    h('<a class="back" href="#/tests">← ' + esc(s.testsTitle) + '</a><div class="panel center t-result ' + (pass ? "pass" : "fail") + '"><div class="lv-badge big">' + lv + '</div><h2>' + esc(s.tResultTitle) + '</h2>' +
+    h('<a class="back" href="#/tests">← ' + esc(s.testsTitle) + '</a><div class="panel center t-result ' + (pass ? "pass" : "fail") + '">' + avState(pass ? "cheer" : "think", "res-av") + '<div class="lv-badge big">' + lv + '</div><h2>' + esc(s.tResultTitle) + '</h2>' +
       '<div class="score-big">' + pct + '%</div><p><b>' + esc(pass ? s.tPass : s.tFail) + '</b><br><span class="muted">' + esc(s.tPassMark) + '</span></p><div class="t-rows">' + rows + '</div>' +
       '<div class="btn-row" style="justify-content:center"><button class="btn" id="tAgain">↻ ' + esc(s.tRestart) + '</button><a class="btn light" href="#/tests">' + esc(s.testsTitle) + '</a></div></div>');
     document.getElementById("tAgain").onclick = function () { saveRun(buildTest(lv)); location.hash = "#/tests/" + lv + "/run"; route(); };

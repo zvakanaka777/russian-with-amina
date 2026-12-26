@@ -95,6 +95,22 @@ window.RWA_AVATAR = function (opt) {
     return '<path d="M' + x + " " + (y - r) + " Q" + (x + r * 0.18) + " " + (y - r * 0.18) + " " + (x + r) + " " + y + " Q" + (x + r * 0.18) + " " + (y + r * 0.18) + " " + x + " " + (y + r) +
       " Q" + (x - r * 0.18) + " " + (y + r * 0.18) + " " + (x - r) + " " + y + " Q" + (x - r * 0.18) + " " + (y - r * 0.18) + " " + x + " " + (y - r) + ' Z" fill="#fff" stroke="#B9C2D2" stroke-width=".6"/>';
   }
+  /* moods for different screens: "happy" (closed smiling eyes, open smile), "cheer" (happy + arm up), "think" (raised brow, thought bubble) */
+  var mood = opt.mood || "";
+  var happy = mood === "happy" || mood === "cheer";
+  function closedEye(cx) {
+    return '<path d="M' + (cx - 11.5) + ' 81 Q' + cx + ' 70.5 ' + (cx + 11.5) + ' 81" fill="none" stroke="' + OL + '" stroke-width="2.8" stroke-linecap="round"/>' +
+      '<path d="M' + (cx + (cx < 100 ? -11 : 11)) + ' 80 l' + (cx < 100 ? -3 : 3) + ' -2.4" fill="none" stroke="' + OL + '" stroke-width="1.6" stroke-linecap="round"/>';
+  }
+  var eyesSvg = happy ? closedEye(85) + closedEye(115) : eye(85) + '<g class="av-eye-r">' + eye(115) + '</g>';
+  var browR = mood === "think" ? '<path d="M105.5 60 Q117 52 126 58.5" fill="none" stroke="#3A2219" stroke-width="2.3" stroke-linecap="round"/>'
+    : '<path d="M105.5 62.5 Q117 57.5 126 63.5" fill="none" stroke="#3A2219" stroke-width="2.3" stroke-linecap="round"/>';
+  var openSmile = '<path d="M89 100 Q100 98.6 111 100 Q109.6 113.6 100 113.6 Q90.4 113.6 89 100 Z" fill="#7E2F3C" stroke="#7E434C" stroke-width="1.1" stroke-linejoin="round"/>' +
+    '<path d="M90.4 100.5 Q100 99.6 109.6 100.5 L108.8 103.4 Q100 104.6 91.2 103.4 Z" fill="#fff"/><ellipse cx="100" cy="110.4" rx="5.4" ry="2.5" fill="#D97B86"/>';
+  var thinkMouth = '<path d="M93.5 104 Q100 106 107 102.6" fill="none" stroke="#7E434C" stroke-width="2.2" stroke-linecap="round"/>';
+  var bubble = mood === "think" ? '<g fill="#fff" stroke="#9FB0CC" stroke-width="1.2"><circle cx="140" cy="54" r="2.6"/><circle cx="147" cy="44" r="3.8"/><ellipse cx="152" cy="30" rx="8" ry="6"/></g>' +
+    '<g fill="#9FB0CC"><circle cx="148.5" cy="30.5" r="1.1"/><circle cx="152" cy="30.5" r="1.1"/><circle cx="155.5" cy="30.5" r="1.1"/></g>' : "";
+  var stars = happy ? sparkle(46, 46, 5) + sparkle(154, 58, 4) + sparkle(150, 26, 3) : "";
   var back = [[100, 28], [126, 32], [144, 50], [150, 78], [150, 108], [152, 138], [148, 168], [52, 168], [48, 138], [50, 108], [50, 78], [56, 50], [74, 32], [100, 28]];
 
   return '<svg class="rwa-avatar' + (opt.crop === "bust" ? " bust" : "") + '" viewBox="' + (opt.crop === "bust" ? "40 22 120 136" : "0 0 200 290") + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Amina">' +
@@ -110,7 +126,7 @@ window.RWA_AVATAR = function (opt) {
     '<path d="M74 146 Q84 139 92 139 Q100 147 108 139 Q116 139 126 146 Q127 156 124 164 Q117 182 119 200 Q100 204 81 200 Q83 182 76 164 Q73 156 74 146 Z" fill="' + TOP + '" ' + ow + '/>' +
     '<path d="M92 140 Q100 149 108 140" fill="none" stroke="#3A3A48" stroke-width="1.8"/>' +
     /* slim arm hanging down (her right) with a relaxed hand */
-    limb([["M79 149 Q69 180 62.5 210", 8.5]]) + hand(62.5, 210, 0.52, 12.2, true) +
+    (mood === "cheer" ? limb([["M79 149 Q52 144 40 118", 8.5]]) + hand(40, 118, 0.52, 200, true) : limb([["M79 149 Q69 180 62.5 210", 8.5]]) + hand(62.5, 210, 0.52, 12.2, true)) +
     /* slim arm with the hand resting on the hip (her left) */
     limb([["M121 149 Q143 168 142 181 Q138 193 129 199", 8.5]]) + hand(129, 199, 0.52, 56.5, false) +
     /* neck */
@@ -131,9 +147,9 @@ window.RWA_AVATAR = function (opt) {
     sparkle(58.5, 101.5, 3.4) + sparkle(141.5, 101.5, 3.4) +
     /* thin arched brows */
     '<path d="M74 63.5 Q83 57.5 94.5 62.5" fill="none" stroke="#3A2219" stroke-width="2.3" stroke-linecap="round"/>' +
-    '<path d="M105.5 62.5 Q117 57.5 126 63.5" fill="none" stroke="#3A2219" stroke-width="2.3" stroke-linecap="round"/>' +
-    /* eyes — the right one winks */
-    eye(85) + '<g class="av-eye-r">' + eye(115) + '</g>' +
+    browR +
+    /* eyes — the right one winks (unless a mood changes them) */
+    eyesSvg +
     '<g class="av-wink"><path d="M104.5 80.5 Q116 63.5 128.5 79 Q116 70 104.5 80.5 Z" fill="#B77F86" opacity=".55"/>' +
     '<path d="M104.5 81 Q116 87 127 80.4 Q129.2 79.8 130.6 78" fill="none" stroke="' + OL + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
     '<path d="M124 82.2 l3 2.2 M120 83.4 l2 2.6 M116 84.4 l.8 3" fill="none" stroke="' + OL + '" stroke-width="1.3" stroke-linecap="round"/></g>' +
@@ -141,12 +157,10 @@ window.RWA_AVATAR = function (opt) {
     '<ellipse cx="77" cy="95" rx="7.2" ry="4" fill="#E89A9F" opacity=".38"/><ellipse cx="123" cy="95" rx="7.2" ry="4" fill="#E89A9F" opacity=".38"/>' +
     '<path d="M97.6 93.6 Q100 96.2 102.4 93.6" fill="none" stroke="#9A604F" stroke-width="1.5" stroke-linecap="round"/>' +
     /* soft smile: glossy lips, corners up, a hint of teeth */
-    '<path d="M90.5 101 Q100 109 109.5 101 Q100 106 90.5 101 Z" fill="#fff" stroke="#7E434C" stroke-width=".6"/>' +
+    (happy ? openSmile : mood === "think" ? thinkMouth : '<path d="M90.5 101 Q100 109 109.5 101 Q100 106 90.5 101 Z" fill="#fff" stroke="#7E434C" stroke-width=".6"/>' +
     '<path d="M90.5 101 Q94.5 98.4 97.9 99.4 Q100 98.4 102.1 99.4 Q105.5 98.4 109.5 101 Q100 104.8 90.5 101 Z" fill="#B76E79" stroke="#7E434C" stroke-width="1.1" stroke-linejoin="round"/>' +
     '<path d="M90.5 101 Q100 109.2 109.5 101 Q107 110.6 100 110.8 Q93 110.6 90.5 101 Z" fill="#C97E88" stroke="#7E434C" stroke-width="1.1" stroke-linejoin="round"/>' +
     '<path d="M88.6 99.6 Q89.6 101.2 91 101.3 M111.4 99.6 Q110.4 101.2 109 101.3" fill="none" stroke="#9A604F" stroke-width="1" stroke-linecap="round"/>' +
-    '<ellipse cx="103.4" cy="108.4" rx="2.6" ry=".9" fill="#fff" opacity=".7"/>' +
-
-
-    "</g></svg>";
+    '<ellipse cx="103.4" cy="108.4" rx="2.6" ry=".9" fill="#fff" opacity=".7"/>') +
+    "</g>" + bubble + stars + "</svg>";
 };
