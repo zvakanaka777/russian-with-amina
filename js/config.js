@@ -1,4 +1,4 @@
-/* Learn with Amina — accounts settings.
+/* Study with Amina — accounts settings.
    Leave supabaseUrl empty → the site works without accounts (progress stays on the device).
    Fill both values from Supabase → Project Settings → API (or "Connect"):
      supabaseUrl  = Project URL, like https://abcdefgh.supabase.co

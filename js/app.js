@@ -1,4 +1,4 @@
-/* Learn with Amina — app logic (no frameworks, works by just opening index.html) */
+/* Study with Amina — app logic (no frameworks, works by just opening index.html) */
 (function () {
   "use strict";
 
@@ -70,7 +70,7 @@
       meTitle: "My progress", meYou: "You", meNow: "Level {lv}", meCourse: "{d} of {n} lessons done", meContinue: "Continue learning", meOfCourse: "of the course", mePath: "Your path A1 → C2", mePathSub: "Every level is a course: lessons and a final test. Tap a level to open it.", meLessons: "{d} / {n} lessons", meTest: "Test", meHere: "You are here", meWeek: "This week", meGoal: "Goal", meCal: "Activity", meDays: "active days", meLess: "Less", meMore: "More", meSkills: "Skills by level", meGrammar: "Grammar", meWords: "Words", last30: "Last 30 days", byLevel: "By level", wotd: "Word of the day",
       aLogin: "Log in", aSignup: "Create an account", aForgot: "Forgot your password?", aEmail: "Email", aPassword: "Password", aName: "Your name",
       aCode: "Invite code from your teacher", aCodeHint: "Ask your teacher for a code — it looks like RWA-XXXX-XXXX-XXXX.", aPassHint: "At least 8 characters.",
-      aHaveAcc: "Already have an account?", aNoAcc: "New student?", aWelcomeTitle: "Welcome to Learn with Amina", aWelcomeSub: "Log in to continue learning — your progress is saved to your account on every device.",
+      aHaveAcc: "Already have an account?", aNoAcc: "New student?", aWelcomeTitle: "Welcome to Study with Amina", aWelcomeSub: "Log in to continue learning — your progress is saved to your account on every device.",
       aCheckEmail: "Almost done! We've sent you an email — open the link in it to confirm your account, then log in here.",
       aResetSent: "If an account with this email exists, we've sent a link to reset the password.", aSendLink: "Send the link", aBackLogin: "Back to log in",
       aNewPass: "Choose a new password", aSavePass: "Save the password", aPassSaved: "Your new password is saved!",
@@ -170,7 +170,7 @@
       meTitle: "Мой прогресс", meYou: "Вы", meNow: "Уровень {lv}", meCourse: "пройдено уроков: {d} из {n}", meContinue: "Продолжить учиться", meOfCourse: "курса", mePath: "Ваш путь A1 → C2", mePathSub: "Каждый уровень — это курс: уроки и итоговый тест. Нажмите на уровень, чтобы открыть его.", meLessons: "{d} / {n} уроков", meTest: "Тест", meHere: "Вы здесь", meWeek: "Эта неделя", meGoal: "Цель", meCal: "Активность", meDays: "дней с занятиями", meLess: "Меньше", meMore: "Больше", meSkills: "Навыки по уровням", meGrammar: "Грамматика", meWords: "Слова", last30: "Последние 30 дней", byLevel: "По уровням", wotd: "Слово дня",
       aLogin: "Войти", aSignup: "Создать аккаунт", aForgot: "Забыли пароль?", aEmail: "Электронная почта", aPassword: "Пароль", aName: "Ваше имя",
       aCode: "Код-приглашение от преподавателя", aCodeHint: "Попросите код у преподавателя — он выглядит так: RWA-XXXX-XXXX-XXXX.", aPassHint: "Не меньше 8 символов.",
-      aHaveAcc: "Уже есть аккаунт?", aNoAcc: "Новый студент?", aWelcomeTitle: "Добро пожаловать в Learn with Amina", aWelcomeSub: "Войдите, чтобы продолжить учиться — прогресс сохраняется в аккаунте на любом устройстве.",
+      aHaveAcc: "Уже есть аккаунт?", aNoAcc: "Новый студент?", aWelcomeTitle: "Добро пожаловать в Study with Amina", aWelcomeSub: "Войдите, чтобы продолжить учиться — прогресс сохраняется в аккаунте на любом устройстве.",
       aCheckEmail: "Почти готово! Мы отправили вам письмо — откройте ссылку в нём, чтобы подтвердить аккаунт, а потом войдите здесь.",
       aResetSent: "Если аккаунт с этой почтой существует, мы отправили ссылку для смены пароля.", aSendLink: "Отправить ссылку", aBackLogin: "Назад ко входу",
       aNewPass: "Придумайте новый пароль", aSavePass: "Сохранить пароль", aPassSaved: "Новый пароль сохранён!",
@@ -2033,7 +2033,7 @@
     var opt = function (k, label) { return '<label class="bk-opt"><input type="checkbox" data-bo="' + k + '"' + (o[k] ? " checked" : "") + '> ' + esc(label) + '</label>'; };
     var html = '<div class="no-print"><a class="back" href="' + (lv === "CASES" ? "#/cases" : "#/theory/level/" + lv) + '">← ' + esc(s.navTheory) + '</a><div class="panel print-bar"><div><b>📥 ' + esc(s.lvlBookTitle) + " · " + esc(title) + '</b><div class="bk-opts">' +
       opt("theory", s.navTheory) + opt("ex", s.printSheet) + opt("key", s.printKey) + (decks.length ? opt("words", s.bookWords) : "") + '</div><small class="muted">' + esc(s.printHint) + '</small></div><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>';
-    html += '<article class="book"><section class="bk-cover"><div class="bk-brand">Learn with Amina · Russian</div><h1>' + esc(title) + '</h1><p>' + esc(s.bookCover) + '</p>' +
+    html += '<article class="book"><section class="bk-cover"><div class="bk-brand">Study with Amina · Russian</div><h1>' + esc(title) + '</h1><p>' + esc(s.bookCover) + '</p>' +
       '<div class="ws-meta">' + esc(s.printName) + ': ______________________</div><h2>' + esc(s.bookContents) + '</h2><ol class="bk-toc">' +
       list.map(function (t) { return '<li>' + t.icon + " " + esc(tr(t.title)) + '</li>'; }).join("") + (o.words && decks.length ? '<li>🃏 ' + esc(s.bookWords) + '</li>' : "") + (o.key && o.ex ? '<li>✅ ' + esc(s.printKey) + '</li>' : "") + '</ol></section>';
     var keys = "";
@@ -2065,7 +2065,7 @@
     };
     var key = items.map(function (it, i) { return '<li>' + esc(it.t === "order" ? it.s : it.t === "mc" ? it.o[0] : [].concat(it.a)[0]) + (it.en && it.t !== "order" ? ' <small>— ' + esc(it.en) + '</small>' : "") + '</li>'; }).join("");
     h('<div class="no-print"><a class="back" href="#/topic/' + t.id + '">← ' + esc(tr(t.title)) + '</a><div class="panel print-bar"><div><label class="bk-opt"><input type="checkbox" id="wsKeyOpt"' + (Store.get("wsKey", false) ? " checked" : "") + '> ' + esc(s.printKey) + '</label><br><small class="muted">' + esc(s.printHint) + '</small></div><button class="btn" data-print>🖨 ' + esc(s.printBtn) + '</button></div></div>' +
-      '<article class="worksheet"><header><div><small>Learn with Amina · Russian ' + t.level + '</small><h1>' + t.icon + " " + esc(tr(t.title)) + '</h1></div><div class="ws-meta">' + esc(s.printName) + ': ________________<br>' + esc(s.printDate) + ': ____________</div></header>' +
+      '<article class="worksheet"><header><div><small>Study with Amina · Russian ' + t.level + '</small><h1>' + t.icon + " " + esc(tr(t.title)) + '</h1></div><div class="ws-meta">' + esc(s.printName) + ': ________________<br>' + esc(s.printDate) + ': ____________</div></header>' +
       (t.ins ? '<p class="ws-ins">' + esc(tr(t.ins)) + '</p>' : "") + '<ol class="ws-list">' + items.map(row).join("") + '</ol>' +
       (Store.get("wsKey", false) ? '<section class="ws-key"><h2>✅ ' + esc(s.printKey) + '</h2><ol>' + key + '</ol></section>' : "") + '</article>');
     var wk = document.getElementById("wsKeyOpt"); if (wk) wk.onchange = function () { Store.set("wsKey", wk.checked); renderWorksheet(t); };
@@ -2159,7 +2159,7 @@
   /* ---------- welcome page, dashboard with the course path, mistakes notebook ---------- */
   Object.assign(STR.en, {
     navHome: "Home", navMe: "Progress", navGrpLearn: "Learn", navGrpSkills: "Skills", navGrpMore: "More",
-    lnKicker: "Learn with Amina · Russian A1–C2",
+    lnKicker: "Study with Amina · Russian A1–C2",
     lnTitle: "Learn Russian with Amina",
     lnSub: "A clear path from your first word to fluent Russian: short rules, practice with instant feedback, words, reading and listening — made by a real teacher.",
     lnFind: "Find my level", lnFindT: "5 min test", lnZero: "Start from zero", lnKnow: "I already know my level:",
@@ -2186,7 +2186,7 @@
   });
   Object.assign(STR.ru, {
     navHome: "Главная", navMe: "Прогресс", navGrpLearn: "Учиться", navGrpSkills: "Навыки", navGrpMore: "Ещё",
-    lnKicker: "Learn with Amina · русский A1–C2",
+    lnKicker: "Study with Amina · русский A1–C2",
     lnTitle: "Учите русский с Аминой",
     lnSub: "Понятный путь от первого слова до свободного русского: короткие правила, упражнения с проверкой, слова, чтение и аудирование — от настоящего преподавателя.",
     lnFind: "Узнать свой уровень", lnFindT: "тест на 5 минут", lnZero: "Начать с нуля", lnKnow: "Я знаю свой уровень:",
@@ -2663,13 +2663,13 @@
       ["Зачем", "Чтобы сохранять ваш прогресс, открывать доступ к курсу, отвечать на ваши работы и улучшать сайт. Письма с советами и новостями мы присылаем, только если вы сами отметили согласие."],
       ["Где хранится", "Данные хранятся у сервиса Supabase. Мы не продаём и не передаём ваши данные третьим лицам для рекламы."],
       ["Ваши права", "Вы можете попросить показать, исправить или удалить ваши данные и аккаунт, а также в любой момент отказаться от писем — просто напишите нам."],
-      ["Контакты", "Learn with Amina — Амина Файзова. Связаться можно через ваш аккаунт на сайте (раздел «Письмо и речь») или на уроке."]
+      ["Контакты", "Study with Amina — Амина Файзова. Связаться можно через ваш аккаунт на сайте (раздел «Письмо и речь») или на уроке."]
     ] : [
       ["What we collect", "Your name, email and password (the password is stored encrypted), your answers when you sign up (why you learn Russian, how you found the site, how much time you want to practise, your level), your progress on the site, and the texts and voice recordings you choose to send to the teacher."],
       ["Why", "To save your progress, give you access to the course, reply to your work and improve the site. We only send tips and news by email if you ticked the box to agree."],
       ["Where it is stored", "Your data is stored with Supabase. We never sell your data or share it with third parties for advertising."],
       ["Your rights", "You can ask us to show, correct or delete your data and your account, and you can stop the emails at any time — just write to us."],
-      ["Contact", "Learn with Amina — Amina Faizova. You can reach us through your account on the site (Write & Speak) or during a lesson."]
+      ["Contact", "Study with Amina — Amina Faizova. You can reach us through your account on the site (Write & Speak) or during a lesson."]
     ];
     h('<article class="panel th privacy"><h1>' + esc(s.prTitle) + '</h1>' + P.map(function (x) { return '<h3>' + esc(x[0]) + '</h3><p>' + esc(x[1]) + '</p>'; }).join("") +
       '<p class="muted small">' + (ru ? "Обновлено: декабрь 2026" : "Updated: December 2026") + '</p></article>');

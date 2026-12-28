@@ -1,4 +1,4 @@
-/* Learn with Amina — small helpers for the public lesson pages (quick check quiz) */
+/* Study with Amina — small helpers for the public lesson pages (quick check quiz) */
 (function () {
   function norm(s) { return String(s || "").toLowerCase().replace(/ё/g, "е").replace(/[.,!?;:«»"']/g, "").replace(/\s+/g, " ").trim(); }
   document.querySelectorAll(".sq").forEach(function (q) {
