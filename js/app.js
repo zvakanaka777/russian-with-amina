@@ -858,7 +858,7 @@
       '<p class="muted small" style="margin-top:14px">' + esc(s.tpBackupNote) + '</p>';
     document.getElementById("bkGo").onclick = function () {
       var d = new Date(), stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      download("learn-with-amina-backup-" + stamp + ".json", { exported_at: d.toISOString(), students: T.students, groups: T.groups, invites: T.invites, homework: T.hw, announcements: T.ann, comments: T.fb });
+      download("study-with-amina-backup-" + stamp + ".json", { exported_at: d.toISOString(), students: T.students, groups: T.groups, invites: T.invites, homework: T.hw, announcements: T.ann, comments: T.fb });
     };
   }
 

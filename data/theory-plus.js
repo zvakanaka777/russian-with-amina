@@ -45,7 +45,7 @@ PLUS("a1-plural", [
 ], [
   H("Step by step"),
   FLOW(["What is the last letter?", "remove -а / -о / -ь / -й / -я", "add the plural ending", "check: к, г, х, ж, ш, щ, ч → и"]),
-  EX([["У меня два брат<b>а</b>, но много друз<b>ей</b>.", "a reminder: brothers and friends are irregular"], ["Это мои книг<b>и</b>.", "These are my books. (г → и)"], ["Окн<b>а</b> большие.", "The windows are big."]]),
+  EX([["Это мои брат<b>ья</b> и друз<b>ья</b>.", "These are my brothers and friends. (irregular: братья, друзья)"], ["Это мои книг<b>и</b>.", "These are my books. (г → и)"], ["Окн<b>а</b> большие.", "The windows are big."]]),
   WARN("Don't write «книгы» or «ручкы»: after г and к it's always <b>и</b> — книги, ручки.")
 ]);
 
@@ -421,7 +421,7 @@ PLUS("b2-time-clauses", [
 
 /* ---------------- C1 ---------------- */
 PLUS("c1-register", [
-  INTRO("Russian changes a lot depending on who you're talking to. The same idea can sound neutral (купить), formal (приобрести) or slangy (взять). At C1 you need to choose the right register for a letter, an essay or a chat with friends.")
+  INTRO("Russian changes a lot depending on who you're talking to. The same idea can sound neutral (купить), formal (приобрести) or colloquial (взять). At C1 you need to choose the right register for a letter, an essay or a chat with friends.")
 ], [
   EX([["купить → приобрести", "buy → purchase"], ["сказать → сообщить", "say → inform"], ["сейчас → в настоящее время", "now → at present"], ["из-за → в связи с", "because of → due to"]]),
   WARN("Mixing styles sounds odd: don't write «бабки» in a formal letter, and don't say «приобрести» about buying bread with friends.")
