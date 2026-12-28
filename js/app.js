@@ -213,7 +213,7 @@
   };
 
   /* ---------- storage (swap this object for a real backend when you add accounts) ---------- */
-  var LOCAL_ONLY = ["lang", "teacher", "asked", "lrate", "theme"];   /* stay on this device; everything else syncs to the account */
+  var LOCAL_ONLY = ["lang", "teacher", "asked", "lrate", "theme", "afterAuth"];   /* stay on this device; everything else syncs to the account */
   var Store = {
     get: function (k, d) { try { var v = localStorage.getItem("rwa:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem("rwa:" + k, JSON.stringify(v)); } catch (e) {} if (Store.onChange && LOCAL_ONLY.indexOf(k) < 0) Store.onChange(); },
@@ -431,7 +431,7 @@
       if (d && Object.keys(d).length) applySnapshot(d); else pushNow();   /* first login: keep what was done on this device */
       state.name = ACC.profile.display_name || ""; Store.set("name", state.name);
       ACC.ready = true;
-      loadSchool(true).then(function () { if (/^#\/(login|signup|forgot|join)/.test(location.hash)) location.hash = "#/"; else route(); });
+      loadSchool(true).then(function () { if (/^#\/(login|signup|forgot|join)/.test(location.hash)) { var back = Store.get("afterAuth", ""); Store.set("afterAuth", ""); location.hash = back || "#/"; } else route(); });
       setTimeout(function () { Buddy.say(state.name ? L().buddyHiName.replace("{n}", state.name) : L().buddyHi, true, 6000); }, 800);
     }).catch(function (e) { ACC.ready = true; ACC.msg = authError(e); route(); });
   }
@@ -2499,6 +2499,27 @@
     tpSrcTitle: "Откуда приходят ученики", tpGoalTitle: "Зачем учат", tpNewsOk: "согласились на письма"
   });
 
+  Object.assign(STR.en, {
+    gtK: "Free account", gtT: "Nice work! Create a free account to keep going",
+    gtS: "You've tried a few lessons. With a free account you can open every rule and exercise — and your progress is saved.",
+    gtPerks: ["All lessons A1–C2: rules, practice and words", "Reading, listening, trainers and level tests", "Your mistakes notebook and progress on every device", "It takes 1 minute, no card needed"],
+    gtBtn: "Create a free account", gtNote: "Already have an account? Log in and continue where you stopped.", gtBack: "Back",
+    abFreeT: "Learning as a guest", abFreeS: "Create a free account to open everything and keep your progress.", abGateT: "Your free guest lessons are used up"
+  });
+  Object.assign(STR.ru, {
+    gtK: "Бесплатный аккаунт", gtT: "Отлично! Создайте бесплатный аккаунт, чтобы продолжить",
+    gtS: "Вы уже попробовали несколько уроков. С бесплатным аккаунтом открыты все правила и упражнения, а прогресс сохраняется.",
+    gtPerks: ["Все уроки A1–C2: правила, практика и слова", "Чтение, аудирование, тренажёры и тесты уровня", "Тетрадь ошибок и прогресс на любом устройстве", "Это займёт 1 минуту, карта не нужна"],
+    gtBtn: "Создать бесплатный аккаунт", gtNote: "Уже есть аккаунт? Войдите и продолжите с того же места.", gtBack: "Назад",
+    abFreeT: "Вы учитесь как гость", abFreeS: "Создайте бесплатный аккаунт, чтобы открыть всё и сохранить прогресс.", abGateT: "Бесплатные гостевые уроки закончились"
+  });
+  if (!CFG.paywall) {   /* while there is no subscription: no talk of trials */
+    Object.assign(STR.en, { sgText: "Write a text or record your voice — Amina reads it, listens and replies with corrections. Log in or create a free account to send your work." });
+    Object.assign(STR.ru, { sgText: "Напишите текст или запишите голос — Амина прочитает, послушает и ответит с исправлениями. Чтобы отправить работу, войдите или создайте бесплатный аккаунт." });
+    Object.assign(STR.en, { suS: "Everything is free: all levels and sections, progress on every device. Have a code from your teacher? Enter it below.", lnFreeNote: "Free · no card · progress saved in your account", pwTry: "Create a free account" });
+    Object.assign(STR.ru, { suS: "Всё бесплатно: все уровни и разделы, прогресс на любом устройстве. Есть код от преподавателя? Введите его ниже.", lnFreeNote: "Бесплатно · без карты · прогресс сохраняется в аккаунте", pwTry: "Создать бесплатный аккаунт" });
+  }
+
   var FREE_LESSONS = 3, FREE_IDS = null;
   function freeIds() {
     if (FREE_IDS) return FREE_IDS;
@@ -2506,10 +2527,26 @@
     LEVELS.forEach(function (lv) { courseOf(lv).slice(0, FREE_LESSONS).forEach(function (ls) { FREE_IDS[ls.t.id] = 1; ls.decks.forEach(function (d) { FREE_IDS[d.id] = 1; }); }); });
     return FREE_IDS;
   }
+  /* guests may open GUEST_FREE.theory rules and finish GUEST_FREE.practice exercises; then a free account is needed */
+  var GUEST_FREE = Object.assign({ theory: 2, practice: 2 }, CFG.guestFree || {});
+  function guestUsed() {
+    function n(k) { return Object.keys(Store.get(k, {})).length; }
+    return { theory: n("seen"), practice: Object.keys(state.progress).length + n("reading") + n("listening") + n("tests") + Store.get("trainerRounds", 0) };
+  }
+  function guestOver() { var u = guestUsed(); return u.theory >= GUEST_FREE.theory || u.practice >= GUEST_FREE.practice; }
+  function guestTouched(p) {
+    var a = p[0], id = p[1];
+    if (a === "theory") return !!Store.get("seen", {})[id];
+    if (a === "topic" || a === "print") return state.progress[id] != null || !!Store.get("seen", {})[id];
+    if (a === "reading") return Store.get("reading", {})[id] != null;
+    if (a === "listening") return Store.get("listening", {})[id] != null;
+    if (a === "tests") return Store.get("tests", {})[id] != null;
+    return false;
+  }
   function accessLevel() {
     if (!ACC.on) return "full";
     if (!ACC.user) return "guest";
-    if (isTeacher()) return "full";
+    if (isTeacher() || !CFG.paywall) return "full";   /* no subscription yet: every account gets everything */
     var p = ACC.profile || {};
     if (p.access === "full") return "full";
     if (p.trial_ends && new Date(p.trial_ends).getTime() > Date.now()) return "trial";
@@ -2519,6 +2556,15 @@
   function lockedRoute(p) {
     if (hasFull()) return false;
     var a = p[0], id = p[1];
+    if (accessLevel() === "guest") {
+      if (!guestOver() || guestTouched(p)) return false;
+      if (a === "topic" || a === "theory" || a === "print") return !!byId[id];
+      if (a === "cards") return id === "mix" || !!byId[id];
+      if (a === "reading") return !!textById[id];
+      if (a === "listening") return !!listenById[id];
+      if (a === "trainers" || a === "tests") return !!id;
+      return false;
+    }
     if (a === "topic" || a === "theory" || a === "print") return !!byId[id] && !freeIds()[id];
     if (a === "cards") { if (id === "mix") return true; return !!byId[id] && !freeIds()[id]; }
     if (a === "cases" || a === "trainers" || a === "tests") return true;
@@ -2540,6 +2586,7 @@
   function renderPaywall() {
     var s = L(), exp = accessLevel() === "expired";
     setBuddy(false);
+    if (accessLevel() === "guest") { if (!/^#\/(premium|join|login|signup)/.test(location.hash)) Store.set("afterAuth", location.hash); return renderGate(); }
     h('<div class="paywall">' + avState(exp ? "think" : "happy", "pw-av") + '<span class="sec-k">' + esc(exp ? s.pwExpK : s.pwK) + '</span><h1>' + esc(exp ? s.pwExpT : s.pwT) + '</h1>' +
       '<p class="pw-sub">' + esc(exp ? s.pwExpS : s.pwS) + '</p><ul class="pw-perks">' + s.pwPerks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join("") + '</ul><div class="btn-row center">' +
       (exp ? '<button class="btn coral big" id="pwReq">' + esc(s.pwContact) + '</button>' + (CFG.bookingUrl ? '<a class="btn light big" href="' + esc(CFG.bookingUrl) + '" target="_blank" rel="noopener">' + esc(s.bookBtn) + ' ↗</a>' : "")
@@ -2556,8 +2603,19 @@
       });
     };
   }
+  function renderGate() {
+    var s = L(), u = guestUsed();
+    h('<div class="paywall gate">' + avState("cheer", "pw-av") + '<span class="sec-k">' + esc(s.gtK) + '</span><h1>' + esc(s.gtT) + '</h1>' +
+      '<p class="pw-sub">' + esc(s.gtS) + '</p><ul class="pw-perks">' + s.gtPerks.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join("") + '</ul>' +
+      '<div class="btn-row center"><a class="btn coral big" href="#/join">' + esc(s.gtBtn) + '</a><a class="btn light big" href="#/login">' + esc(s.aLogin) + '</a></div>' +
+      '<p class="muted small">' + esc(s.gtNote) + '</p><a class="back" href="javascript:history.back()">← ' + esc(s.gtBack) + '</a></div>');
+  }
   function accessBanner() {
     var s = L(), a = accessLevel();
+    if (a === "guest" && !CFG.paywall) {
+      var u = guestUsed(), left = Math.max(0, GUEST_FREE.theory - u.theory) + Math.max(0, GUEST_FREE.practice - u.practice);
+      return '<a class="acc-banner" href="#/join"><div><b>' + esc(guestOver() ? s.abGateT : s.abFreeT) + '</b><span>' + esc(s.abFreeS) + '</span></div><i>' + esc(s.gtBtn) + ' →</i></a>';
+    }
     if (a === "guest") return '<a class="acc-banner" href="#/join"><div><b>' + esc(s.abGuestT) + '</b><span>' + esc(s.abGuestS) + '</span></div><i>' + esc(s.pwTry) + ' →</i></a>';
     if (a === "trial") {
       var d = Math.max(1, Math.ceil((new Date(ACC.profile.trial_ends).getTime() - Date.now()) / 864e5));
