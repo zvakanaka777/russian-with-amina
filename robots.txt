@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://zvakanaka777.github.io/russian-with-amina/sitemap.xml
+Sitemap: https://studywithamina.com/sitemap.xml
