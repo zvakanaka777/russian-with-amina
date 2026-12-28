@@ -67,7 +67,7 @@
       fbNew: "Your teacher left {n} new comment(s) on your writing — read", fbAll: "Comments from your teacher", fbTitle: "Comments from your teacher",
       fbPlaceholder: "Write a comment for the student…", fbSend: "Send comment",
       streak: "Day streak", bestStreak: "Best streak", answersTotal: "answers", badges: "Badges", newBadge: "New badge", streakUp: "{n} days in a row! Keep going!",
-      meTitle: "My progress", last30: "Last 30 days", byLevel: "By level", wotd: "Word of the day",
+      meTitle: "My progress", meYou: "You", meNow: "Level {lv}", meCourse: "{d} of {n} lessons done", meContinue: "Continue learning", meOfCourse: "of the course", mePath: "Your path A1 → C2", mePathSub: "Every level is a course: lessons and a final test. Tap a level to open it.", meLessons: "{d} / {n} lessons", meTest: "Test", meHere: "You are here", meWeek: "This week", meGoal: "Goal", meCal: "Activity", meDays: "active days", meLess: "Less", meMore: "More", meSkills: "Skills by level", meGrammar: "Grammar", meWords: "Words", last30: "Last 30 days", byLevel: "By level", wotd: "Word of the day",
       aLogin: "Log in", aSignup: "Create an account", aForgot: "Forgot your password?", aEmail: "Email", aPassword: "Password", aName: "Your name",
       aCode: "Invite code from your teacher", aCodeHint: "Ask your teacher for a code — it looks like RWA-XXXX-XXXX-XXXX.", aPassHint: "At least 8 characters.",
       aHaveAcc: "Already have an account?", aNoAcc: "New student?", aWelcomeTitle: "Welcome to Learn with Amina", aWelcomeSub: "Log in to continue learning — your progress is saved to your account on every device.",
@@ -167,7 +167,7 @@
       fbNew: "Преподаватель оставил комментарии к вашему письму ({n}) — прочитать", fbAll: "Комментарии преподавателя", fbTitle: "Комментарии преподавателя",
       fbPlaceholder: "Напишите комментарий для студента…", fbSend: "Отправить комментарий",
       streak: "Дней подряд", bestStreak: "Лучшая серия", answersTotal: "ответов", badges: "Значки", newBadge: "Новый значок", streakUp: "{n} дней подряд! Так держать!",
-      meTitle: "Мой прогресс", last30: "Последние 30 дней", byLevel: "По уровням", wotd: "Слово дня",
+      meTitle: "Мой прогресс", meYou: "Вы", meNow: "Уровень {lv}", meCourse: "пройдено уроков: {d} из {n}", meContinue: "Продолжить учиться", meOfCourse: "курса", mePath: "Ваш путь A1 → C2", mePathSub: "Каждый уровень — это курс: уроки и итоговый тест. Нажмите на уровень, чтобы открыть его.", meLessons: "{d} / {n} уроков", meTest: "Тест", meHere: "Вы здесь", meWeek: "Эта неделя", meGoal: "Цель", meCal: "Активность", meDays: "дней с занятиями", meLess: "Меньше", meMore: "Больше", meSkills: "Навыки по уровням", meGrammar: "Грамматика", meWords: "Слова", last30: "Последние 30 дней", byLevel: "По уровням", wotd: "Слово дня",
       aLogin: "Войти", aSignup: "Создать аккаунт", aForgot: "Забыли пароль?", aEmail: "Электронная почта", aPassword: "Пароль", aName: "Ваше имя",
       aCode: "Код-приглашение от преподавателя", aCodeHint: "Попросите код у преподавателя — он выглядит так: RWA-XXXX-XXXX-XXXX.", aPassHint: "Не меньше 8 символов.",
       aHaveAcc: "Уже есть аккаунт?", aNoAcc: "Новый студент?", aWelcomeTitle: "Добро пожаловать в Learn with Amina", aWelcomeSub: "Войдите, чтобы продолжить учиться — прогресс сохраняется в аккаунте на любом устройстве.",
@@ -213,7 +213,7 @@
   };
 
   /* ---------- storage (swap this object for a real backend when you add accounts) ---------- */
-  var LOCAL_ONLY = ["lang", "teacher", "asked", "lrate"];   /* stay on this device; everything else syncs to the account */
+  var LOCAL_ONLY = ["lang", "teacher", "asked", "lrate", "theme"];   /* stay on this device; everything else syncs to the account */
   var Store = {
     get: function (k, d) { try { var v = localStorage.getItem("rwa:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem("rwa:" + k, JSON.stringify(v)); } catch (e) {} if (Store.onChange && LOCAL_ONLY.indexOf(k) < 0) Store.onChange(); },
@@ -342,7 +342,9 @@
     else if (pp[0] === "trainers") sec = "trainers";
     else if (pp[0] === "send") sec = "send";
     else if (pp[0] === "culture") sec = "culture";
+    else if (pp[0] === "me" || pp[0] === "mistakes") sec = "me";
     document.querySelectorAll(".mainnav a").forEach(function (a) { a.classList.toggle("on", a.dataset.nav === sec); a.classList.remove("paid"); });
+    document.querySelectorAll(".bottomnav a").forEach(function (a) { a.classList.toggle("on", a.dataset.bn === sec); });
     if (typeof markLocks === "function" && (!ACC.on || ACC.ready)) markLocks(document.getElementById("mainnav"));
   }
   document.querySelectorAll(".lang button").forEach(function (b) {
@@ -350,6 +352,10 @@
       state.lang = b.dataset.lang; Store.set("lang", state.lang); renderHeader();
       if (state.run) renderRun(); else route();
     });
+  });
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    var t = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t); Store.set("theme", t);
   });
   document.getElementById("helloBtn").addEventListener("click", function () {
     if (!ACC.on) return showNameModal();
@@ -946,34 +952,63 @@
       (c.x ? '<div class="wotd-ex">' + sayBtn(c.x, "small") + '<div><i>' + esc(c.x) + '</i><small>' + esc(c.xe) + '</small></div></div>' : "") + '</div>';
   }
 
+  var meLv = null;
+  function ring(p, size, inner, cls) { return '<div class="ring ' + (cls || "") + '" style="--p:' + p + ';--sz:' + size + 'px"><div>' + inner + '</div></div>'; }
   function renderMe() {
-    var s = L(), act = Store.get("activity", {}), c = badgeCtx(), have = Store.get("badges", {});
-    var days = [], max = 1;
-    for (var i = 29; i >= 0; i--) { var d = new Date(); d.setDate(d.getDate() - i); var k = dayKey(d); days.push([d, act[k] || 0]); if (act[k] > max) max = act[k]; }
-    var chart = '<div class="act-chart">' + days.map(function (x) {
-      return '<div class="act-col" title="' + esc(fmtDate(x[0])) + ": " + x[1] + '"><i style="height:' + Math.max(x[1] ? 6 : 2, Math.round(x[1] / max * 100)) + '%"' + (x[1] ? "" : ' class="zero"') + '></i><span>' + (x[0].getDate() === 1 || x === days[0] || x === days[29] ? x[0].getDate() : "") + '</span></div>';
+    var s = L(), act = Store.get("activity", {}), xd = Store.get("xpDay", {}), c = badgeCtx(), have = Store.get("badges", {}), loc = state.lang === "ru" ? "ru-RU" : "en-GB";
+    var lvStat = {}; LEVELS.forEach(function (lv) { var p = pathHTML(lv); lvStat[lv] = { d: p.done, n: p.total, pct: p.total ? Math.round(p.done / p.total * 100) : 0, test: Store.get("tests", {})[lv] }; });
+    var cur = state.level, totD = 0, totN = 0; LEVELS.forEach(function (lv) { totD += lvStat[lv].d; totN += lvStat[lv].n; });
+    if (!meLv) meLv = cur;
+    /* 1. level map */
+    var map = '<div class="lvmap">' + LEVELS.map(function (lv) {
+      var x = lvStat[lv], done = x.n && x.d === x.n && (x.test || 0) >= TEST_PASS;
+      return '<a class="lvm' + (lv === cur ? " cur" : "") + (done ? " done" : "") + '" href="#/course/' + lv + '">' + ring(done ? 100 : x.pct, 74, done ? "✓" : "<b>" + lv + "</b>") +
+        '<b class="lvm-n">' + lv + '</b><small>' + esc(s.meLessons.replace("{d}", x.d).replace("{n}", x.n)) + '</small>' +
+        (x.test != null ? '<span class="tag' + (x.test >= TEST_PASS ? " ok" : "") + '">' + esc(s.meTest) + " " + x.test + '%</span>' : '<span class="lvm-t">' + (lv === cur ? esc(s.meHere) : "") + '</span>') + '</a>';
     }).join("") + '</div>';
-    var rows = LEVELS.map(function (lv) {
-      var rt = texts.filter(function (x) { return x.level === lv; }), rd = rt.filter(function (x) { return Store.get("reading", {})[x.id] != null; }).length;
-      var lt = listens.filter(function (x) { return x.level === lv; }), ld = lt.filter(function (x) { return Store.get("listening", {})[x.id] != null; }).length;
-      var dk = levelDecks(lv), wt = dk.reduce(function (a, t) { return a + t.items.length; }, 0), wk = dk.reduce(function (a, t) { return a + knownOf(t).length; }, 0);
-      var tb = Store.get("tests", {})[lv];
-      function cell(n, tot) { var p = tot ? Math.round(n / tot * 100) : 0; return '<td><div class="mini-bar"><i style="width:' + p + '%"></i></div><small>' + n + " / " + tot + '</small></td>'; }
-      return '<tr><th>' + lv + '</th><td><div class="mini-bar"><i style="width:' + levelPct(lv) + '%"></i></div><small>' + levelPct(lv) + '%</small></td>' + cell(rd, rt.length) + cell(ld, lt.length) + cell(wk, wt) +
-        '<td>' + (tb != null ? '<span class="tag' + (tb >= 66 ? " ok" : "") + '">' + tb + '%</span>' : "—") + '</td></tr>';
-    }).join("");
-    h('<section class="hero hero-small hero-me"><div><h1>📈 ' + esc(s.meTitle) + '</h1><p>' + esc(state.name || "") + '</p></div></section>' + bookBlock() +
+    /* 2. this week: XP per day */
+    var wk = [], wmax = Store.get("goal", 50), wsum = 0;
+    for (var i = 6; i >= 0; i--) { var d = new Date(); d.setDate(d.getDate() - i); var v = xd[dayKey(d)] || 0; wsum += v; if (v > wmax) wmax = v; wk.push([d, v]); }
+    var goal = Store.get("goal", 50), BH = 120;
+    var week = '<div class="wk-chart"><div class="wk-goal" style="bottom:' + (24 + Math.round(goal / wmax * BH)) + 'px"><span>' + esc(s.meGoal) + " " + goal + '</span></div>' + wk.map(function (x, k) {
+      return '<div class="wk-col' + (k === 6 ? " today" : "") + (x[1] >= goal ? " hit" : "") + '"><em>' + (x[1] || "") + '</em><i style="height:' + (x[1] ? Math.max(4, Math.round(x[1] / wmax * BH)) : 0) + 'px"></i><span>' + esc(x[0].toLocaleDateString(loc, { weekday: "short" })) + '</span></div>';
+    }).join("") + '</div>';
+    /* 3. calendar: last 5 weeks of activity */
+    var cal = '<div class="cal">', start = new Date(); start.setDate(start.getDate() - 34);
+    var amax = 1; Object.keys(act).forEach(function (k) { if (act[k] > amax) amax = act[k]; });
+    for (var j = 0; j < 35; j++) { var dd = new Date(start); dd.setDate(start.getDate() + j); var n = act[dayKey(dd)] || 0, lvl = n ? Math.min(4, 1 + Math.floor(n / amax * 3.99)) : 0;
+      cal += '<i class="c' + lvl + (j === 34 ? " today" : "") + '" title="' + esc(fmtDate(dd)) + ": " + n + '"></i>'; }
+    cal += '</div><div class="cal-leg"><span>' + esc(s.meLess) + '</span><i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><span>' + esc(s.meMore) + '</span></div>';
+    /* 4. skills of one level */
+    var rt = texts.filter(function (x) { return x.level === meLv; }), rd = rt.filter(function (x) { return Store.get("reading", {})[x.id] != null; }).length;
+    var lt = listens.filter(function (x) { return x.level === meLv; }), ld = lt.filter(function (x) { return Store.get("listening", {})[x.id] != null; }).length;
+    var dk = levelDecks(meLv), wt = dk.reduce(function (a, t) { return a + t.items.length; }, 0), wkn = dk.reduce(function (a, t) { return a + knownOf(t).length; }, 0);
+    function bar(ic, label, pct, note, cls) { return '<div class="sk"><div class="sk-top"><span class="sk-ic ' + cls + '">' + ic + '</span><b>' + esc(label) + '</b><small>' + esc(note) + '</small></div><div class="sk-bar ' + cls + '"><i style="width:' + pct + '%"></i></div></div>'; }
+    var skills = '<div class="sk-lv">' + LEVELS.map(function (lv) { return '<button type="button" class="chip-btn' + (lv === meLv ? " on" : "") + '" data-mlv="' + lv + '">' + lv + '</button>'; }).join("") + '</div><div class="sk-grid">' +
+      bar("✏️", s.meGrammar, levelPct(meLv), levelPct(meLv) + "%", "g") +
+      bar("📚", s.navReading, rt.length ? Math.round(rd / rt.length * 100) : 0, rd + " / " + rt.length, "r") +
+      bar("🎧", s.navListen, lt.length ? Math.round(ld / lt.length * 100) : 0, ld + " / " + lt.length, "l") +
+      bar("🃏", s.meWords, wt ? Math.round(wkn / wt * 100) : 0, wkn + " / " + wt, "w") + '</div>';
+    /* 5. badges: earned first */
+    var sorted = BADGES.slice().sort(function (x, y) { return (have[y[0]] ? 1 : 0) - (have[x[0]] ? 1 : 0); });
+    var badges = '<div class="badges">' + sorted.map(function (bd) {
+      var got = have[bd[0]];
+      return '<div class="badge' + (got ? " got" : "") + '"><div class="b-ic">' + bd[1] + '</div><b>' + esc(state.lang === "ru" ? bd[3] : bd[2]) + '</b><small>' + esc(got ? fmtDate(got) : (state.lang === "ru" ? bd[5] : bd[4])) + '</small></div>';
+    }).join("") + '</div>';
+    var allPct = totN ? Math.round(totD / totN * 100) : 0;
+    h('<section class="me-hero"><div class="me-hero-txt"><small>' + esc(s.meTitle) + '</small><h1>' + esc(state.name || s.meYou) + '</h1><p>' + esc(s.meNow.replace("{lv}", cur)) + " · " + esc(s.meCourse.replace("{d}", totD).replace("{n}", totN)) + '</p>' +
+      '<a class="btn white" href="#/next">' + esc(s.meContinue) + ' →</a></div>' + ring(allPct, 120, "<b>" + allPct + "%</b><small>" + esc(s.meOfCourse) + "</small>", "big") + '</section>' + bookBlock() +
       '<div class="me-stats"><div class="me-stat"><b>🔥 ' + streakOf(act) + '</b><span>' + esc(s.streak) + '</span></div><div class="me-stat"><b>🏔️ ' + c.best + '</b><span>' + esc(s.bestStreak) + '</span></div>' +
       '<div class="me-stat"><b>⭐ ' + c.xp + '</b><span>XP</span></div><div class="me-stat"><b>✍️ ' + c.answers + '</b><span>' + esc(s.answersTotal) + '</span></div>' +
       '<div class="me-stat"><b>🃏 ' + c.words + '</b><span>' + esc(s.tpWords) + '</span></div><div class="me-stat"><b>🏅 ' + Object.keys(have).length + " / " + BADGES.length + '</b><span>' + esc(s.badges) + '</span></div></div>' +
-      '<div class="panel"><h2>' + esc(s.last30) + '</h2>' + chart + '</div>' +
-      '<div class="panel"><h2>' + esc(s.byLevel) + '</h2><div class="tt-wrap"><table class="tt me-table"><thead><tr><th></th><th>✏️ ' + esc(s.navPractice) + '</th><th>📚 ' + esc(s.navReading) + '</th><th>🎧 ' + esc(s.navListen) + '</th><th>🃏 ' + esc(s.navCards) + '</th><th>🏆 ' + esc(s.navTests) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
-      '<div class="panel"><h2>🏅 ' + esc(s.badges) + '</h2><div class="badges">' + BADGES.map(function (b) {
-        var got = have[b[0]];
-        return '<div class="badge' + (got ? " got" : "") + '"><div class="b-ic">' + b[1] + '</div><b>' + esc(state.lang === "ru" ? b[3] : b[2]) + '</b><small>' + esc(got ? fmtDate(got) : (state.lang === "ru" ? b[5] : b[4])) + '</small></div>';
-      }).join("") + '</div></div>' +
+      '<div class="panel"><h2>' + esc(s.mePath) + '</h2><p class="muted">' + esc(s.mePathSub) + '</p>' + map + '</div>' +
+      '<div class="me-row"><div class="panel"><div class="me-ph"><h2>' + esc(s.meWeek) + '</h2><span class="tag">' + wsum + ' XP</span></div>' + week + '</div>' +
+      '<div class="panel"><div class="me-ph"><h2>' + esc(s.meCal) + '</h2><span class="tag">' + Object.keys(act).filter(function (k) { return act[k]; }).length + " " + esc(s.meDays) + '</span></div>' + cal + '</div></div>' +
+      '<div class="panel"><h2>' + esc(s.meSkills) + '</h2>' + skills + '</div>' +
+      '<div class="panel"><h2>🏅 ' + esc(s.badges) + '</h2>' + badges + '</div>' +
       goalPicker() + '<div class="panel"><h2>🧭 ' + esc(s.plTitle) + '</h2><p class="muted">' + (Store.get("placement", null) ? esc(s.plLast) + ": <b>" + Store.get("placement").level + "</b> · " + esc(fmtDate(Store.get("placement").at)) : esc(s.plBanner)) + '</p><a class="btn light" href="#/placement">▶ ' + esc(s.plStart) + '</a></div>');
-    app.querySelectorAll("[data-goal]").forEach(function (b) { b.onclick = function () { Store.set("goal", +b.dataset.goal); renderMe(); }; });
+    app.querySelectorAll("[data-goal]").forEach(function (b) { b.onclick = function () { Store.set("goal", +b.dataset.goal); var y = window.scrollY; renderMe(); window.scrollTo(0, y); }; });
+    app.querySelectorAll("[data-mlv]").forEach(function (b) { b.onclick = function () { meLv = b.dataset.mlv; var y = window.scrollY; renderMe(); window.scrollTo(0, y); }; });
   }
 
   /* ---------- TRAINERS: dictation, speaking, find the mistake, stress, pairs, tables, dialogues ---------- */
@@ -1483,7 +1518,7 @@
     twTitle: "Tongue twisters", twSub: "Say the tongue twister into the microphone — fast and clearly!",
     cwTitle: "Crossword", cwSub: "Fill in the crossword with Russian words from your flashcards.", cwAcross: "Across", cwDown: "Down", cwCheck: "Check", cwShow: "Show answers", cwNew: "New crossword",
     cwSolved: "Solved {a} of {b} words", cwFew: "Not enough words for a crossword at this level.",
-    culTitle: "Culture", culSub: "Short stories about Russian life, traditions, food and books — in simple English with key Russian words.", culWords: "Key words", culAll: "All articles",
+    culTitle: "Culture", culSub: "Short stories about Russian life, traditions, food and books — in simple English with key Russian words.", culWords: "Key words", culAll: "All articles", culAllLv: "All", culRead: "Read", culReadN: "{d} of {n} read", culNext: "Next article",
     lvlBookBtn: "Whole level (PDF)", lvlBookTitle: "Whole level", bookWords: "Word lists", bookCover: "Theory and exercises for the whole level.", bookContents: "Contents",
     printBtn: "Print / PDF", printSheet: "Worksheet", printKey: "Answer key", printName: "Name", printDate: "Date", printHint: "In the print window choose “Save as PDF” to get a file.",
     bookTitle: "Book a lesson with Amina", bookSub: "Want to speak Russian with a teacher? Book a personal lesson.", bookBtn: "Book a lesson"
@@ -1508,7 +1543,7 @@
     twTitle: "Скороговорки", twSub: "Скажите скороговорку в микрофон — быстро и чётко!",
     cwTitle: "Кроссворд", cwSub: "Заполните кроссворд русскими словами из ваших карточек.", cwAcross: "По горизонтали", cwDown: "По вертикали", cwCheck: "Проверить", cwShow: "Показать ответы", cwNew: "Новый кроссворд",
     cwSolved: "Разгадано {a} из {b} слов", cwFew: "Для кроссворда на этом уровне мало слов.",
-    culTitle: "Культура", culSub: "Короткие рассказы о русской жизни, традициях, еде и книгах — на простом английском с ключевыми русскими словами.", culWords: "Ключевые слова", culAll: "Все статьи",
+    culTitle: "Культура", culSub: "Короткие рассказы о русской жизни, традициях, еде и книгах — на простом английском с ключевыми русскими словами.", culWords: "Ключевые слова", culAll: "Все статьи", culAllLv: "Все", culRead: "Прочитано", culReadN: "Прочитано {d} из {n}", culNext: "Следующая статья",
     lvlBookBtn: "Весь уровень (PDF)", lvlBookTitle: "Весь уровень", bookWords: "Списки слов", bookCover: "Теория и упражнения всего уровня.", bookContents: "Содержание",
     printBtn: "Печать / PDF", printSheet: "Рабочий лист", printKey: "Ответы", printName: "Имя", printDate: "Дата", printHint: "В окне печати выберите «Сохранить как PDF», чтобы получить файл.",
     bookTitle: "Записаться на урок с Аминой", bookSub: "Хотите поговорить по-русски с преподавателем? Запишитесь на личный урок.", bookBtn: "Записаться"
@@ -1945,17 +1980,30 @@
   }
 
   /* ---------- 7c. culture ---------- */
+  var culLv = "all";
+  function culArt(a) { var art = (RWA.CULTURE_ART || {})[a.id]; return art ? '<div class="cul-art">' + art + "</div>" : '<div class="cul-art cul-art-ic"><div class="icon">' + a.icon + "</div></div>"; }
   function renderCultureHome() {
-    var s = L();
-    h('<section class="hero hero-small hero-culture"><div><h1>🎭 ' + esc(s.culTitle) + '</h1><p>' + esc(s.culSub) + '</p></div></section><div class="grid">' +
-      (RWA.CULTURE || []).map(function (a) { return '<a class="card" href="#/culture/' + a.id + '"><div class="icon">' + a.icon + '</div><h3>' + esc(tr(a.title)) + '</h3><p class="muted">' + esc(state.lang === "ru" ? a.title.en : a.title.ru) + '</p><span class="tag">' + a.level + '</span></a>'; }).join("") + '</div>');
+    var s = L(), all = RWA.CULTURE || [], read = Store.get("culRead", {});
+    var lvs = LEVELS.filter(function (lv) { return all.some(function (a) { return a.level === lv; }); });
+    var list = all.filter(function (a) { return culLv === "all" || a.level === culLv; });
+    h('<section class="hero hero-small hero-culture"><div><h1>' + esc(s.culTitle) + '</h1><p>' + esc(s.culSub) + '</p></div></section>' +
+      '<div class="cul-filter">' + ["all"].concat(lvs).map(function (lv) {
+        var n = lv === "all" ? all.length : all.filter(function (a) { return a.level === lv; }).length;
+        return '<button type="button" class="chip-btn' + (culLv === lv ? " on" : "") + '" data-cl="' + lv + '">' + (lv === "all" ? esc(s.culAllLv) : lv) + ' <small>' + n + '</small></button>';
+      }).join("") + '<span class="cul-count">' + esc(s.culReadN.replace("{d}", all.filter(function (a) { return read[a.id]; }).length).replace("{n}", all.length)) + '</span></div>' +
+      '<div class="cul-grid">' + list.map(function (a) {
+        return '<a class="cul-card" href="#/culture/' + a.id + '">' + culArt(a) + '<div class="cul-body"><div class="cul-meta"><span class="tag">' + a.level + '</span>' + (read[a.id] ? '<span class="cul-done">✓ ' + esc(s.culRead) + '</span>' : "") + '</div><h3>' + esc(tr(a.title)) + '</h3><p class="muted">' + esc(state.lang === "ru" ? a.title.en : a.title.ru) + '</p></div></a>';
+      }).join("") + '</div>');
+    app.querySelectorAll("[data-cl]").forEach(function (b) { b.onclick = function () { culLv = b.dataset.cl; var y = window.scrollY; renderCultureHome(); window.scrollTo(0, y); }; });
   }
   function renderCulture(a) {
     var s = L();
-    h('<a class="back" href="#/culture">← ' + esc(s.culAll) + '</a><article class="panel th culture"><div class="topic-head"><div class="icon">' + a.icon + '</div><div><span class="tag">' + a.level + " · " + esc(s.culTitle) + '</span><h1>' + esc(a.title.en) + '</h1><p class="muted">' + esc(a.title.ru) + '</p></div></div>' +
+    var read = Store.get("culRead", {}); if (!read[a.id]) { read[a.id] = Date.now(); Store.set("culRead", read); }
+    var all = RWA.CULTURE || [], i = all.indexOf(a), nx = all[(i + 1) % all.length];
+    h('<a class="back" href="#/culture">← ' + esc(s.culAll) + '</a><article class="panel th culture"><div class="cul-hero">' + culArt(a) + '</div><div class="topic-head cul-head"><div><span class="tag">' + a.level + " · " + esc(s.culTitle) + '</span><h1>' + esc(a.title.en) + '</h1><p class="muted">' + esc(a.title.ru) + '</p></div></div>' +
       a.body.map(function (p) { return '<p>' + p + '</p>'; }).join("") +
       '<h3>📌 ' + esc(s.culWords) + '</h3><div class="cul-words">' + a.words.map(function (w) { return '<div>' + sayBtn(w[0], "small") + '<b>' + esc(w[0]) + '</b><span>' + esc(w[1]) + '</span></div>'; }).join("") + '</div>' +
-      '</article>');
+      '</article>' + (nx && nx !== a ? '<a class="cul-next" href="#/culture/' + nx.id + '">' + culArt(nx) + '<div><small>' + esc(s.culNext) + '</small><b>' + esc(tr(nx.title)) + '</b></div><span>→</span></a>' : ""));
     /* bold Russian words in the text can be heard */
     app.querySelectorAll(".culture p b").forEach(function (b) { if (/[а-яё]/i.test(b.textContent)) { b.classList.add("say-word"); b.title = "🔊"; b.onclick = function () { speak(b.textContent, 0.85); }; } });
   }
@@ -2110,7 +2158,7 @@
   /* ---------- home ---------- */
   /* ---------- welcome page, dashboard with the course path, mistakes notebook ---------- */
   Object.assign(STR.en, {
-    navHome: "Home", navGrpLearn: "Learn", navGrpSkills: "Skills", navGrpMore: "More",
+    navHome: "Home", navMe: "Progress", navGrpLearn: "Learn", navGrpSkills: "Skills", navGrpMore: "More",
     lnKicker: "Learn with Amina · Russian A1–C2",
     lnTitle: "Learn Russian with Amina",
     lnSub: "A clear path from your first word to fluent Russian: short rules, practice with instant feedback, words, reading and listening — made by a real teacher.",
@@ -2137,7 +2185,7 @@
     ruleBtn: "Repeat the rule", ruleClose: "Back to the exercise", misFixedNote: "Fixed — removed from your mistakes"
   });
   Object.assign(STR.ru, {
-    navHome: "Главная", navGrpLearn: "Учиться", navGrpSkills: "Навыки", navGrpMore: "Ещё",
+    navHome: "Главная", navMe: "Прогресс", navGrpLearn: "Учиться", navGrpSkills: "Навыки", navGrpMore: "Ещё",
     lnKicker: "Learn with Amina · русский A1–C2",
     lnTitle: "Учите русский с Аминой",
     lnSub: "Понятный путь от первого слова до свободного русского: короткие правила, упражнения с проверкой, слова, чтение и аудирование — от настоящего преподавателя.",
